@@ -63,6 +63,8 @@ class Ragdoll {
 
   // Muscle: 0 = limp (pure ragdoll), 1 = full motor strength.
   void set_muscle(float strength);
+  // One part's joint only (e.g. arms stay firm for a brace while the rest goes slack).
+  void set_part_muscle(uint32_t part, float strength);
   // Pose matching: motors chase this model-space pose (one transform per skeleton joint).
   void drive_to(const Transform* target_model_pose);
   // "Hand of god" on the pelvis: pulls the root body to the target pelvis pose each step

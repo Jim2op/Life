@@ -250,6 +250,15 @@ void Ragdoll::set_muscle(float strength) {
   }
 }
 
+void Ragdoll::set_part_muscle(uint32_t part, float strength) {
+  if (part >= parts_.size() || !joints_[part].valid()) return;
+  JointDesc& j = world_->joint(joints_[part]);
+  const float m = clamp(strength, 0.0f, 2.0f);
+  j.motor = m > 0.0f ? MotorMode::Pose : MotorMode::Off;
+  j.motor_max_torque = parts_[part].motor_torque * m;
+  j.motor_target = targets_[part];
+}
+
 void Ragdoll::drive_to(const Transform* target_model) {
   for (uint32_t i = 0; i < parts_.size(); ++i) {
     const RagdollPart& p = parts_[i];

@@ -54,6 +54,11 @@ Last updated: 2026-11-28. Tests: **331 test cases**, all passing in debug, relea
 - [x] 11 soft-tissue regions driven by body shape and age; clothing support; LOD; 200 characters in 0.046 ms
 - [x] Heaviest body jiggles ~7x more than the slimmest; a sports top damps the chest ~9x
 
+### M7c: Procedural reactions (numeric checks done; golden frames need the SDK)
+- [x] Capture-point balance: absorb in place, procedural recovery steps, or fall
+- [x] Reflexes: arm brace, head tuck, knee drop, seeded flinch; get-up from any fallen pose
+- [x] 200 random hits all move differently; same seed replays bit-identically; 8 characters in 0.39 ms
+
 ### Cross-platform
 - [x] Windows + Linux are both first-class targets (plans, code, presets); headless server build verified on Windows
 - [x] Only Linux-compatible dependencies
@@ -75,6 +80,7 @@ Do these first once the SDK is installed (installer already downloaded and signa
 - [ ] **M5**: golden screenshots of the T-pose and mid-walk; visual check of the 60 s idle
 - [ ] **M7**: golden screenshot sequence of a ragdoll fall; debug-line rendering
 - [ ] **M7b**: golden frame sequence of a run cycle with jiggle
+- [ ] **M7c**: golden frame sequences of the shove, knee-drop and get-up reactions
 - [ ] Everything visual from **M8** on (skin, eyes, hair, clothing, the creator app)
 
 ---
@@ -95,7 +101,7 @@ Do these first once the SDK is installed (installer already downloaded and signa
 ## 📋 Still to do
 
 ### Phase 1 (this sub-plan)
-- [ ] **M7c** Procedural reactions: every hit/push/fall different, balance + recovery steps, reflexes, body-type-dependent *(CPU — can start now)*
+- [ ] **M7c leftovers** (later in the phase): wall/rail grab and landing rolls (need level queries), taser/knockout crumple (gameplay states), mid/far reaction LOD + crowd shove perf scenario
 - [ ] **M8** Rig builder + character DNA: skeleton spec, ~40 body sliders, face sliders, shape solver, skeleton fitter, physics proxy *(needs MakeHuman assets)*
 - [ ] **M9** Skin + eyes rendering *(needs SDK + HDRIs; review gate)*
 - [ ] **M10** Hair: strands + cards, GPU hair physics, greying *(needs SDK; review gate)*

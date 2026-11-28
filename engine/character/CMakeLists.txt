@@ -5,5 +5,6 @@ kiln_add_module(character
     src/ragdoll.cpp
     src/verlet.cpp
     src/jiggle.cpp
+    src/reaction.cpp
   PUBLIC_DEPS kiln::core kiln::math kiln::anim kiln::physics
 )

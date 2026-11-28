@@ -13,7 +13,8 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M6: Physics engine, part 1 (rigid bodies) | **Done** (2026-11-28) |
 | M7: Physics part 2 (joints, ragdoll, active ragdoll) | **In progress**: all physics checks pass on every preset; only the golden screenshot sequence of a fall waits on the SDK |
 | M7b: Secondary motion (jiggle) | **In progress**: all numeric checks pass on every preset; golden run-cycle frames wait on the SDK |
-| M7c, M8–M13 | Not started (M11b = character dev tool, before M12) |
+| M7c: Procedural reactions | **In progress**: all numeric checks pass; golden frame sequences of the reactions wait on the SDK |
+| M8–M13 | Not started (M11b = character dev tool, before M12) |
 
 ## Needs you (blocked work, do these first when possible)
 
@@ -40,6 +41,7 @@ SDK work queued by later milestones (built CPU-side already; the GPU half waits 
 - [ ] **M5**: visual check of the 60 s idle capture with the life layer (the numeric checks already pass).
 - [ ] **M7**: golden screenshot sequence of a ragdoll fall (all numeric checks already pass); debug-line rendering of bodies and joints.
 - [ ] **M7b**: golden frame sequence of a run cycle with jiggle; sandbox debug view of jiggle offsets (lines).
+- [ ] **M7c**: golden frame sequences of the light/medium/heavy shove, knee drop and get-up (all numeric checks already pass); debug view of the capture point and support area.
 
 ### 2. Downloads that need your approval (Claude may not download files without a yes)
 - [ ] **MakeHuman / MPFB2 base assets (CC0)**: base mesh, skeleton, face/body morph targets, eyes, eyebrows, eyelashes, teeth, CC0 clothes. Needed for the M3 done-when (cook the base mesh + 50 targets) and everything after. Claude will state the exact files, source URL and size before downloading.
@@ -75,6 +77,30 @@ M2 can't finish without the SDK, so at the user's request (2026-11-28) work cont
 - vcpkg: the copy bundled with Visual Studio (`<VS>\VC\vcpkg`), manifest mode, baseline pinned in `vcpkg-configuration.json`.
 - Vulkan SDK: **not installed yet**. Installer 1.4.363.1 downloaded and signature-checked (LunarG, Inc. via DigiCert); the install is waiting on the Windows admin prompt (still open as of the last check). Needed for DXC (shaders) and the validation layers.
 - GPU: NVIDIA GeForce RTX 4060 Laptop GPU, driver 621.24, Vulkan 1.4.357; ray query, acceleration structures and mesh shaders available.
+
+## M7c: Procedural reactions
+
+Started 2026-11-28. Everything except the golden frame sequences is done.
+
+- `kiln::character::ReactionController` on top of the M7 active ragdoll: impacts hit the nearest ragdoll part (local physical response) and add impulse/mass to the whole body's momentum; a linear-inverted-pendulum **capture point** decides between absorbing in place (ankle/hip strategy), **procedural recovery steps** (trailing foot placed past the capture point, two-bone IK, swing arc) and **falling** (root drive released, momentum handed to the bodies, body goes slack).
+- Reflexes: **arm brace** (arms stay firm with per-part muscle while the rest goes slack, shoulders flex forward relative to the torso so they reach the ground ahead), **head tuck**, **knee drop** on a leg hit, and a seeded **flinch** after every impact (head turns away, torso twists, shoulders hunch, decaying over ~0.5 s). Get-up uses the M7 pose-matched `get_up_blend` from whatever pose the body ended in (front/back detected).
+- Per-character physicality (mass, height, strength, balance skill, reaction delay) changes the response; seeded per-reaction variation (reaction delay, step timing and length, motor gains, brace height, flinch shape) so identical hits differ, while the same seed and inputs replay bit-identically.
+- New `Ragdoll::set_part_muscle` for per-joint strength.
+- **Not built yet (planned later in the phase, recorded so nothing is lost):** grabbing walls/rails and rolling on hard landings (need level geometry queries, M13/Phase 2), taser/knockout crumple (needs gameplay states, Phase 2), the mid/far reaction LOD tiers and the crowd shove perf scenario (needs the scene/crowd integration; the 8-character budget test covers the near tier).
+
+| Check | Result |
+|---|---|
+| Uniqueness: 200 hits at random points/strengths, first 1.5 s | Pass: closest pair RMS joint-quaternion distance **0.0019** (~0.22 deg per joint averaged over all 15 joints and 9 samples); threshold 1e-3 |
+| Replay with the same seed and inputs | Pass: bit-identical body poses |
+| Light shove absorbed in place | Pass: 0 steps |
+| Medium shove: 1-3 recovery steps, no fall | Pass: 1 step, 0.39 m |
+| Heavy shove: fall with arm brace | Pass: fell, hands reached the ground ahead of the chest |
+| Leg hit drops to a knee | Pass: pelvis 0.53 m (standing 0.95 m), not fallen |
+| Body type: same push, slimmest steps further than heaviest | Pass: **2.25 m vs 0.28 m** |
+| Every extreme preset stable under light/medium/heavy shoves (default, tallest, shortest, heaviest, slimmest) | Pass: light = 0 steps on all; medium = 2-3 steps, no fall on all; heavy = fall on all; max part speed 9.5 m/s, nothing below the floor, standing pose error back under 0.11 rad |
+| Get-up from 20 random falls with no popping | Pass: worst per-frame joint change **6.2 deg** (14 face down, 6 face up) |
+| Budget: 8 simultaneous full reactions <= 1.0 ms (release) | Pass: **0.39 ms** (controllers + 128 bodies + 120 motorised joints) |
+| Golden frame sequences for each reaction | **Waiting on the SDK** |
 
 ## M7b: Secondary motion (jiggle)
 
