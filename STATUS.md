@@ -9,19 +9,34 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M2: Vulkan RHI and the first triangle → mesh | **In progress**: everything except shaders/pipelines/meshes is built; those and the validation check wait on the Vulkan SDK |
 | M3–M13 | Not started |
 
-## Waiting on the Vulkan SDK
+## Needs you (blocked work, do these first when possible)
 
-Work that can't be done or verified until the Vulkan SDK (DXC shader compiler + validation layers) is installed. Do these first once it is, and tick them off here.
+Everything here is waiting on something only you can do (an admin prompt, a download approval, an install). The rest of the work carries on around it.
 
-- [ ] Confirm the install: `VULKAN_SDK` set, `dxc.exe` and `VkLayer_khronos_validation` present; restart the shell/app so the variable is picked up.
+### 1. Vulkan SDK (admin install)
+The signed installer (Vulkan SDK 1.4.363.1, 289 MB, LunarG, Inc., SHA-256 `C02932BD…0A6A`) was downloaded to Claude's scratchpad; the silent install was **cancelled** before the admin prompt was approved. To finish: ask Claude to run it again and click **Yes** on the Windows admin prompt (or install from vulkan.lunarg.com yourself). Then restart the app so `VULKAN_SDK` is picked up.
+
+Then, in order:
+- [ ] Confirm the install: `VULKAN_SDK` set, `dxc.exe` and `VkLayer_khronos_validation` present.
 - [ ] Re-run all GPU tests and `sandbox --frames 300 --resize-at 150` with validation **ON**; record "zero validation errors over 300 frames including a resize" (M2 done-when).
 - [ ] Check sync validation is active (the device log says "validation ON (+sync)").
 - [ ] DXC shader build step in CMake (HLSL → SPIR-V at build time, rebuild on change).
 - [ ] Graphics pipeline creation + pipeline cache (saved to disk, reloaded on start).
 - [ ] First triangle in the sandbox + golden screenshot.
 - [ ] glTF mesh with basic PBR + golden screenshot (M2 done-when).
-- [ ] Bindless descriptor heap test with a real shader reading through it (the heap itself can be built before the SDK).
-- [ ] RenderDoc capture check (needs RenderDoc installed, not the SDK).
+- [ ] Bindless heap test with a real shader reading through it.
+
+### 2. Downloads that need your approval (Claude may not download files without a yes)
+- [ ] **MakeHuman / MPFB2 base assets (CC0)**: base mesh, skeleton, face/body morph targets, eyes, eyebrows, eyelashes, teeth, CC0 clothes. Needed for the M3 done-when (cook the base mesh + 50 targets) and everything after. Claude will state the exact files, source URL and size before downloading.
+- [ ] **ufbx** (single-file FBX importer, MIT, from its official GitHub repo): approved library, but it isn't in vcpkg, so its two source files have to be downloaded and vendored (needed by `tools/cooker` for FBX sources).
+- [ ] **Poly Haven HDRIs (CC0)** for lighting presets (needed at M9; listed early).
+
+### 3. Tools to install (optional but in the plan)
+- [ ] **RenderDoc** (M2 done-when: "RenderDoc capture works").
+- [ ] **Tracy profiler viewer** (to look at the Tracy zones; the engine already records them on demand).
+
+### 4. Rule exception in effect
+M2 can't finish without the SDK, so at the user's request (2026-11-28) work continues on the next milestones' SDK-free parts (M1 follow-up, M3 framework, M4) while M2 stays open. Each milestone is still only marked done when every done-when item is verified.
 
 ## Environment
 
@@ -48,7 +63,7 @@ Started 2026-11-28 without the Vulkan SDK: everything that needs only the driver
 - Sandbox now renders through the frame graph with the bindless set bound; its screenshot is byte-identical to the hand-written-barrier version (`out/m2_graph.png` == `out/m2_clear.png`).
 
 ### Blocked on the Vulkan SDK
-See **Waiting on the Vulkan SDK** at the top of this file. In short: shaders, pipelines, the triangle and glTF mesh, and the zero-validation-errors check (the 300-frame run reports 0 errors, but with validation **OFF**, so it is **not verified**).
+See **Needs you** at the top of this file. In short: shaders, pipelines, the triangle and glTF mesh, and the zero-validation-errors check (the 300-frame run reports 0 errors, but with validation **OFF**, so it is **not verified**).
 
 ### Built before the SDK
 Staging uploads, bindless descriptor heap (no shader test yet), frame graph with automatic barriers, debug camera: all done (see above).
