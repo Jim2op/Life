@@ -8,4 +8,5 @@ kiln_add_module(core
     src/allocator.cpp
     src/hash.cpp
     src/string_id.cpp
+    src/jobs.cpp
 )
