@@ -14,3 +14,14 @@ target_link_libraries(kiln_core_tests PRIVATE kiln::core doctest::doctest)
 target_compile_options(kiln_core_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 /WX /utf-8 /EHsc>)
 target_compile_definitions(kiln_core_tests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 add_test(NAME kiln_core_tests COMMAND kiln_core_tests)
+
+add_executable(kiln_math_tests
+  main.cpp
+  math/test_vec.cpp
+  math/test_quat_mat.cpp
+  math/test_transform_geometry.cpp
+)
+target_link_libraries(kiln_math_tests PRIVATE kiln::math doctest::doctest)
+target_compile_options(kiln_math_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 /WX /utf-8 /EHsc>)
+target_compile_definitions(kiln_math_tests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
+add_test(NAME kiln_math_tests COMMAND kiln_math_tests)
