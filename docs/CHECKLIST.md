@@ -73,10 +73,10 @@ Do these first once the SDK is installed (installer already downloaded and signa
 - [ ] **MakeHuman / MPFB2 CC0 assets** download approval — real base mesh, morphs, skeleton, clothes (finishes M3, needed for M8+)
 - [ ] **ufbx** source files download approval (FBX import in the cooker)
 - [ ] **Poly Haven CC0 HDRIs** download approval (lighting, M9)
-- [ ] **Khronos glTF Validator** download approval (checks M12b exports; cross-platform)
+- [ ] **Khronos glTF Validator** download approval (checks M11b exports; cross-platform)
 - [ ] **A Linux environment** (e.g. `wsl --install -d Ubuntu-24.04`, admin + download) — first Linux build, ThreadSanitizer run, X11/Wayland check
 - [ ] Optional installs: **RenderDoc**, **Tracy viewer**
-- [ ] Review gates later: screenshots at **M9** (skin/eyes), **M10** (hair), **M12** (creator), and one Blender import check at **M12b**
+- [ ] Review gates later: screenshots at **M9** (skin/eyes), **M10** (hair), **M12** (creator), and one Blender import check at **M11b**
 
 ---
 
@@ -90,12 +90,12 @@ Do these first once the SDK is installed (installer already downloaded and signa
 - [ ] **M9** Skin + eyes rendering *(needs SDK + HDRIs; review gate)*
 - [ ] **M10** Hair: strands + cards, GPU hair physics, greying *(needs SDK; review gate)*
 - [ ] **M11** Clothing + glasses, hijabs/head coverings, prosthetics, piercings/earrings *(needs MakeHuman clothes + SDK)*
-- [ ] **M12** Creator app: inZOI-style drag shaping + presets, dev-only sliders, save/share codes, photo mode *(needs SDK; review gate)*
-- [ ] **M12b** Creator **dev mode** *(new)*:
+- [ ] **M11b** Character **dev tool** (dev mode, built before the creator app) *(new)*:
   - [ ] Character library in `data/characters/` (save / duplicate / rename / delete)
   - [ ] Kinds: **set player characters** and **named/template NPCs**
   - [ ] Data-driven **roles** (`data/defs/roles.json`: cop, shopkeeper, guard, robber, …) with game defaults per role
   - [ ] **Export with the rig**: glTF 2.0 (`.glb`/`.gltf`) with skeleton, skin weights, morphs live or baked, LOD choice, textures, clothing on/off, animations; also our cooked engine formats; batch export by role
+- [ ] **M12** Creator app: inZOI-style drag shaping + presets, dev-only sliders, save/share codes, photo mode; reuses the M11b library/roles/export *(needs SDK; review gate)*
 - [ ] **M13** Game-ready characters: LODs, baking, NPC generator (incl. "spawn 10 cops" from role templates), 200 NPCs at 60 fps, `CharacterAPI`
 
 ### Later phases (each gets its own sub-plan first)
