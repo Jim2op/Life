@@ -9,6 +9,7 @@ kiln_add_module(rhi CLIENT_ONLY
     src/image.cpp
     src/swapchain.cpp
     src/image_io.cpp
+    src/uploader.cpp
     src/third_party_impl.cpp
   PUBLIC_DEPS kiln::core volk::volk volk::volk_headers
   DEPS GPUOpen::VulkanMemoryAllocator

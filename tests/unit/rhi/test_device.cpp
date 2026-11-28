@@ -131,3 +131,107 @@ TEST_CASE("rhi: device can be created and destroyed repeatedly") {
     d.shutdown();
   }
 }
+
+// ---- Uploader ---------------------------------------------------------------------------------
+#include <kiln/rhi/uploader.h>
+
+#include <vector>
+
+namespace {
+bool read_back_buffer(Device& d, VkBuffer src, size_t size, std::vector<uint8_t>& out) {
+  Buffer rb;
+  if (!create_buffer(d, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, MemoryUsage::Readback, rb)) return false;
+  const bool ok = d.immediate([&](VkCommandBuffer cmd) {
+    VkBufferCopy region{0, 0, size};
+    vkCmdCopyBuffer(cmd, src, rb.buffer, 1, &region);
+  });
+  invalidate_buffer(d, rb);
+  out.assign(static_cast<uint8_t*>(rb.mapped), static_cast<uint8_t*>(rb.mapped) + size);
+  destroy_buffer(d, rb);
+  return ok;
+}
+}  // namespace
+
+TEST_CASE("rhi: uploader splits a buffer larger than the staging area into chunks") {
+  GpuFixture gpu;
+  Device& d = gpu.device;
+  Uploader up;
+  REQUIRE(up.init(d, 1u << 20));  // 1 MB staging
+  constexpr size_t kSize = 3'500'000;
+  std::vector<uint8_t> data(kSize);
+  for (size_t i = 0; i < kSize; ++i) data[i] = static_cast<uint8_t>((i * 7) ^ (i >> 9));
+  Buffer dst;
+  REQUIRE(create_buffer(d, kSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                        MemoryUsage::GpuOnly, dst));
+  REQUIRE(up.upload_buffer(dst.buffer, 0, data.data(), kSize));
+  REQUIRE(up.flush());
+  CHECK(up.flush_count() >= 4);  // 3.5 MB through 1 MB of staging
+  std::vector<uint8_t> back;
+  REQUIRE(read_back_buffer(d, dst.buffer, kSize, back));
+  CHECK(back == data);
+  destroy_buffer(d, dst);
+  up.shutdown();
+  CHECK(d.validation_errors() == 0);
+}
+
+TEST_CASE("rhi: uploader batches many small uploads into one submit") {
+  GpuFixture gpu;
+  Device& d = gpu.device;
+  Uploader up;
+  REQUIRE(up.init(d, 1u << 20));
+  Buffer dst;
+  REQUIRE(create_buffer(d, 64 * 1024, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                        MemoryUsage::GpuOnly, dst));
+  std::vector<uint8_t> expected(64 * 1024);
+  for (uint32_t i = 0; i < 256; ++i) {
+    uint8_t block[256];
+    for (uint32_t j = 0; j < 256; ++j) block[j] = static_cast<uint8_t>(i + j);
+    std::memcpy(expected.data() + i * 256, block, 256);
+    REQUIRE(up.upload_buffer(dst.buffer, i * 256, block, 256));
+  }
+  REQUIRE(up.flush());
+  CHECK(up.flush_count() == 1);
+  std::vector<uint8_t> back;
+  REQUIRE(read_back_buffer(d, dst.buffer, expected.size(), back));
+  CHECK(back == expected);
+  destroy_buffer(d, dst);
+  up.shutdown();
+}
+
+TEST_CASE("rhi: uploader fills an image and leaves it shader-readable") {
+  GpuFixture gpu;
+  Device& d = gpu.device;
+  Uploader up;
+  REQUIRE(up.init(d, 1u << 20));
+  constexpr uint32_t kW = 256, kH = 128;
+  std::vector<uint8_t> pixels(kW * kH * 4);
+  for (uint32_t i = 0; i < kW * kH; ++i) {
+    pixels[i * 4 + 0] = static_cast<uint8_t>(i % kW);
+    pixels[i * 4 + 1] = static_cast<uint8_t>(i / kW);
+    pixels[i * 4 + 2] = 77;
+    pixels[i * 4 + 3] = 255;
+  }
+  Image img;
+  REQUIRE(create_image_2d(d, kW, kH, VK_FORMAT_R8G8B8A8_UNORM,
+                          VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, img));
+  REQUIRE(up.upload_image(img, pixels.data(), pixels.size()));
+  REQUIRE(up.flush());
+
+  Buffer rb;
+  REQUIRE(create_buffer(d, pixels.size(), VK_BUFFER_USAGE_TRANSFER_DST_BIT, MemoryUsage::Readback, rb));
+  REQUIRE(d.immediate([&](VkCommandBuffer cmd) {
+    transition(cmd, {img.image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                     VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_NONE, VK_PIPELINE_STAGE_2_COPY_BIT,
+                     VK_ACCESS_2_TRANSFER_READ_BIT});
+    VkBufferImageCopy region{};
+    region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    region.imageExtent = {kW, kH, 1};
+    vkCmdCopyImageToBuffer(cmd, img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, rb.buffer, 1, &region);
+  }));
+  invalidate_buffer(d, rb);
+  CHECK(std::memcmp(rb.mapped, pixels.data(), pixels.size()) == 0);
+  destroy_buffer(d, rb);
+  destroy_image(d, img);
+  up.shutdown();
+  CHECK(d.validation_errors() == 0);
+}
