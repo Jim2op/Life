@@ -7,6 +7,37 @@
 
 namespace kiln::platform {
 
+namespace {
+int key_index(SDL_Scancode sc) {
+  switch (sc) {
+    case SDL_SCANCODE_W: return static_cast<int>(Key::W);
+    case SDL_SCANCODE_A: return static_cast<int>(Key::A);
+    case SDL_SCANCODE_S: return static_cast<int>(Key::S);
+    case SDL_SCANCODE_D: return static_cast<int>(Key::D);
+    case SDL_SCANCODE_Q: return static_cast<int>(Key::Q);
+    case SDL_SCANCODE_E: return static_cast<int>(Key::E);
+    case SDL_SCANCODE_SPACE: return static_cast<int>(Key::Space);
+    case SDL_SCANCODE_LSHIFT: return static_cast<int>(Key::LeftShift);
+    case SDL_SCANCODE_LCTRL: return static_cast<int>(Key::LeftCtrl);
+    case SDL_SCANCODE_ESCAPE: return static_cast<int>(Key::Escape);
+    case SDL_SCANCODE_F1: return static_cast<int>(Key::F1);
+    case SDL_SCANCODE_F2: return static_cast<int>(Key::F2);
+    case SDL_SCANCODE_F3: return static_cast<int>(Key::F3);
+    case SDL_SCANCODE_F12: return static_cast<int>(Key::F12);
+    default: return -1;
+  }
+}
+
+int button_index(uint8_t b) {
+  switch (b) {
+    case SDL_BUTTON_LEFT: return static_cast<int>(MouseButton::Left);
+    case SDL_BUTTON_RIGHT: return static_cast<int>(MouseButton::Right);
+    case SDL_BUTTON_MIDDLE: return static_cast<int>(MouseButton::Middle);
+    default: return -1;
+  }
+}
+}  // namespace
+
 Window::~Window() { close(); }
 
 bool Window::open(const WindowDesc& desc) {
@@ -55,12 +86,46 @@ void Window::set_size(uint32_t width, uint32_t height) {
   if (window_ != nullptr) SDL_SetWindowSize(window_, static_cast<int>(width), static_cast<int>(height));
 }
 
+void Window::set_relative_mouse(bool enabled) {
+  if (window_ == nullptr || enabled == relative_mouse_) return;
+  SDL_SetWindowRelativeMouseMode(window_, enabled);
+  relative_mouse_ = enabled;
+}
+
 bool Window::pump_events() {
   ZoneScoped;
   bool keep_running = true;
+  for (bool& p : input_.key_pressed) p = false;
+  input_.mouse_dx = input_.mouse_dy = input_.wheel = 0.0f;
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
     switch (event.type) {
+      case SDL_EVENT_KEY_DOWN:
+      case SDL_EVENT_KEY_UP: {
+        const int k = key_index(event.key.scancode);
+        if (k >= 0) {
+          const bool down = event.type == SDL_EVENT_KEY_DOWN;
+          if (down && !event.key.repeat) input_.key_pressed[k] = true;
+          input_.key_down[k] = down;
+        }
+        break;
+      }
+      case SDL_EVENT_MOUSE_BUTTON_DOWN:
+      case SDL_EVENT_MOUSE_BUTTON_UP: {
+        const int b = button_index(event.button.button);
+        if (b >= 0) input_.mouse_down[b] = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+        break;
+      }
+      case SDL_EVENT_MOUSE_MOTION:
+        input_.mouse_dx += event.motion.xrel;
+        input_.mouse_dy += event.motion.yrel;
+        break;
+      case SDL_EVENT_MOUSE_WHEEL:
+        input_.wheel += event.wheel.y;
+        break;
+      case SDL_EVENT_WINDOW_FOCUS_LOST:
+        input_ = {};  // don't keep keys "held" after alt-tab
+        break;
       case SDL_EVENT_QUIT:
       case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         keep_running = false;

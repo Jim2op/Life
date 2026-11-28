@@ -1,5 +1,7 @@
 #pragma once
 
+#include <kiln/platform/input.h>
+
 #include <cstdint>
 
 struct SDL_Window;  // SDL3 type, kept out of the public header
@@ -41,6 +43,10 @@ class Window {
   // Requests a new client size. The change arrives through pump_events() as a pixel-size update.
   void set_size(uint32_t width, uint32_t height);
   bool minimized() const { return width_ == 0 || height_ == 0; }
+
+  const InputState& input() const { return input_; }
+  // Hides the cursor and reports raw mouse motion (for camera look while a button is held).
+  void set_relative_mouse(bool enabled);
   uint32_t width() const { return width_; }
   uint32_t height() const { return height_; }
 
@@ -48,6 +54,8 @@ class Window {
   SDL_Window* window_ = nullptr;
   uint32_t width_ = 0;
   uint32_t height_ = 0;
+  InputState input_;
+  bool relative_mouse_ = false;
 };
 
 }  // namespace kiln::platform

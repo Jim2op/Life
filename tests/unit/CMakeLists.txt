@@ -34,7 +34,7 @@ endif()
 
 # GPU tests (client builds only): need a Vulkan 1.3 GPU.
 if(NOT KILN_HEADLESS)
-  add_executable(kiln_render_tests main.cpp render/test_frame_graph.cpp)
+  add_executable(kiln_render_tests main.cpp render/test_frame_graph.cpp render/test_camera.cpp)
   target_link_libraries(kiln_render_tests PRIVATE kiln::render doctest::doctest)
   target_compile_options(kiln_render_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 /WX /utf-8 /EHsc>)
   target_compile_definitions(kiln_render_tests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
