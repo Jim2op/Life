@@ -18,7 +18,9 @@ using AssertHandler = bool (*)(const AssertInfo& info);
 // The default handler logs the failure, breaks if a debugger is attached, otherwise aborts.
 AssertHandler set_assert_handler(AssertHandler handler);
 
-// Called by the macros. Returns true if the caller should break into the debugger.
+// Called by the macros. Return true if the caller should break into the debugger.
+// report_assert_plain takes no message (a null printf format would warn on GCC/Clang).
+bool report_assert_plain(const char* expression, const char* file, int line);
 bool report_assert(const char* expression, const char* file, int line, const char* format, ...)
     KILN_PRINTF_LIKE(4, 5);
 
@@ -27,7 +29,7 @@ bool report_assert(const char* expression, const char* file, int line, const cha
 #if KILN_ASSERTS_ENABLED
 #define KILN_ASSERT(cond)                                                                        \
   do {                                                                                           \
-    if (!(cond) && ::kiln::core::report_assert(#cond, __FILE__, __LINE__, nullptr)) KILN_DEBUG_BREAK(); \
+    if (!(cond) && ::kiln::core::report_assert_plain(#cond, __FILE__, __LINE__)) KILN_DEBUG_BREAK(); \
   } while (0)
 #define KILN_ASSERT_MSG(cond, ...)                                                                   \
   do {                                                                                               \

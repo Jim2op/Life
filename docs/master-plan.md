@@ -89,6 +89,13 @@ Life/                   # C:\Games\Life
 
 Performance is a **feature with tests**, not a final pass. Every system ships with a budget, and CI fails when the budget is broken.
 
+### 3.0 Target platforms
+- **Windows 10/11 x64 and Linux x64 PCs are both first-class targets** for the game client. Neither is a later port: every milestone must build and pass its tests on both.
+- **Dedicated server:** Linux x64 (primary, for hosting) and Windows x64.
+- Compilers: MSVC on Windows, GCC 13+ / Clang 17+ on Linux. Graphics: Vulkan only (no D3D), so one renderer serves both. Window/input/audio through SDL3 (X11 and Wayland on Linux).
+- Platform-specific code lives in `engine/platform` (or behind `#if defined(_WIN32)` with a working Linux path next to it). File paths are UTF-8 everywhere.
+- Linux distribution format (Steam Runtime container / Flatpak / AppImage) is decided in Phase 7; until then builds run directly on a current distro.
+
 ### 3.1 Target hardware and frame rate
 
 | Tier | Example hardware | Target |

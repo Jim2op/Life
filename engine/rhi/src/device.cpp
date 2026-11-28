@@ -1,9 +1,3 @@
-// Win32 surface types must be visible before Vulkan headers are included.
-#if defined(_WIN32)
-#include <windows.h>
-#define VK_USE_PLATFORM_WIN32_KHR
-#endif
-
 #include "vma.h"
 
 #include <kiln/core/assert.h>
@@ -147,7 +141,7 @@ bool Device::init(const DeviceDesc& desc) {
   ZoneScoped;
   KILN_ASSERT_MSG(device_ == VK_NULL_HANDLE, "Device::init called twice");
   if (!create_instance(desc)) return false;
-  if (desc.window != nullptr && !create_surface(*desc.window)) return false;
+  if (desc.surface != nullptr && !create_surface(*desc.surface)) return false;
   if (!pick_physical_device()) return false;
   if (!create_device()) return false;
   KILN_LOG_INFO("rhi", "device: %s (Vulkan %u.%u.%u)%s%s%s, validation %s", caps_.device_name,
@@ -179,19 +173,29 @@ bool Device::create_instance(const DeviceDesc& desc) {
     }
   }
 
-  const char* extensions[8];
+  const char* extensions[16];
   uint32_t ext_count = 0;
+  auto add_extension = [&](const char* name) {
+    for (uint32_t i = 0; i < ext_count; ++i) {
+      if (std::strcmp(extensions[i], name) == 0) return;
+    }
+    if (ext_count < 16) extensions[ext_count++] = name;
+  };
   debug_utils_ = has_instance_extension(nullptr, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
-  if (debug_utils_) extensions[ext_count++] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
-  if (desc.window != nullptr) {
-    extensions[ext_count++] = VK_KHR_SURFACE_EXTENSION_NAME;
-#if defined(_WIN32)
-    extensions[ext_count++] = VK_KHR_WIN32_SURFACE_EXTENSION_NAME;
-#endif
+  if (debug_utils_) add_extension(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+  if (desc.surface != nullptr) {
+    for (uint32_t i = 0; i < desc.surface->extension_count; ++i) {
+      const char* name = desc.surface->instance_extensions[i];
+      if (!has_instance_extension(nullptr, name)) {
+        KILN_LOG_ERROR("rhi", "required instance extension %s is not available", name);
+        return false;
+      }
+      add_extension(name);
+    }
   }
   const bool validation_features =
       validation_active_ && has_instance_extension(kValidationLayer, VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME);
-  if (validation_features) extensions[ext_count++] = VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME;
+  if (validation_features) add_extension(VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME);
 
   VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
   app.pApplicationName = desc.app_name;
@@ -232,24 +236,13 @@ bool Device::create_instance(const DeviceDesc& desc) {
   return true;
 }
 
-bool Device::create_surface(const NativeWindow& window) {
-#if defined(_WIN32)
-  // volk is built without platform macros, so fetch the Win32 entry point directly.
-  auto create = reinterpret_cast<PFN_vkCreateWin32SurfaceKHR>(vkGetInstanceProcAddr(instance_, "vkCreateWin32SurfaceKHR"));
-  if (create == nullptr) {
-    KILN_LOG_ERROR("rhi", "vkCreateWin32SurfaceKHR not available");
+bool Device::create_surface(const SurfaceSource& source) {
+  if (source.create == nullptr || !source.create(instance_, &surface_, source.user) || surface_ == VK_NULL_HANDLE) {
+    KILN_LOG_ERROR("rhi", "could not create the window surface");
+    surface_ = VK_NULL_HANDLE;
     return false;
   }
-  VkWin32SurfaceCreateInfoKHR info{VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR};
-  info.hwnd = static_cast<HWND>(window.hwnd);
-  info.hinstance = static_cast<HINSTANCE>(window.hinstance);
-  KILN_VK_TRY(create(instance_, &info, nullptr, &surface_), false);
   return true;
-#else
-  (void)window;
-  KILN_LOG_ERROR("rhi", "surface creation not implemented on this platform");
-  return false;
-#endif
 }
 
 bool Device::pick_physical_device() {

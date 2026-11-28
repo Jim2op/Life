@@ -1,6 +1,7 @@
 #include <kiln/platform/window.h>
 
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_vulkan.h>
 #include <tracy/Tracy.hpp>
 
 #include <cstdio>
@@ -50,6 +51,7 @@ bool Window::open(const WindowDesc& desc) {
   SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
   if (desc.resizable) flags |= SDL_WINDOW_RESIZABLE;
   if (desc.hidden) flags |= SDL_WINDOW_HIDDEN;
+  if (desc.vulkan) flags |= SDL_WINDOW_VULKAN;
   window_ = SDL_CreateWindow(desc.title, static_cast<int>(desc.width), static_cast<int>(desc.height), flags);
   if (window_ == nullptr) {
     std::fprintf(stderr, "[platform] SDL_CreateWindow failed: %s\n", SDL_GetError());
@@ -71,15 +73,22 @@ void Window::close() {
   SDL_Quit();
 }
 
-Window::Native Window::native() const {
-  Native n;
-  if (window_ == nullptr) return n;
-  const SDL_PropertiesID props = SDL_GetWindowProperties(window_);
-#if defined(_WIN32)
-  n.window = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
-  n.instance = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_INSTANCE_POINTER, nullptr);
-#endif
-  return n;
+const char* const* Window::vulkan_instance_extensions(uint32_t* count) {
+  Uint32 n = 0;
+  const char* const* names = SDL_Vulkan_GetInstanceExtensions(&n);
+  *count = names != nullptr ? n : 0;
+  if (names == nullptr) std::fprintf(stderr, "[platform] SDL_Vulkan_GetInstanceExtensions failed: %s\n", SDL_GetError());
+  return names;
+}
+
+bool Window::create_vulkan_surface(void* vk_instance, void* vk_surface_out) const {
+  if (window_ == nullptr) return false;
+  if (!SDL_Vulkan_CreateSurface(window_, static_cast<VkInstance>(vk_instance), nullptr,
+                                static_cast<VkSurfaceKHR*>(vk_surface_out))) {
+    std::fprintf(stderr, "[platform] SDL_Vulkan_CreateSurface failed: %s\n", SDL_GetError());
+    return false;
+  }
+  return true;
 }
 
 void Window::set_size(uint32_t width, uint32_t height) {

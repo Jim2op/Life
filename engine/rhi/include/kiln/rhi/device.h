@@ -9,16 +9,20 @@ struct VmaAllocator_T;
 
 namespace kiln::rhi {
 
-// Native window for surface creation. The RHI does not depend on SDL; the platform layer fills this.
-struct NativeWindow {
-  void* hwnd = nullptr;
-  void* hinstance = nullptr;
+// How to make a presentation surface. The RHI doesn't depend on SDL or any window system: the
+// platform layer supplies the instance extensions it needs and a callback that creates the surface
+// (Win32, X11 or Wayland underneath).
+struct SurfaceSource {
+  const char* const* instance_extensions = nullptr;
+  uint32_t extension_count = 0;
+  bool (*create)(VkInstance instance, VkSurfaceKHR* out, void* user) = nullptr;
+  void* user = nullptr;
 };
 
 struct DeviceDesc {
   const char* app_name = "Kiln";
   bool validation = true;              // request Khronos validation + sync validation if installed
-  const NativeWindow* window = nullptr;  // nullptr = headless device (no surface, no swapchain)
+  const SurfaceSource* surface = nullptr;  // nullptr = headless device (no surface, no swapchain)
 };
 
 // Optional hardware features detected at start-up (Phase 3 uses them; not enabled yet).
@@ -73,7 +77,7 @@ class Device {
                                                       VkDebugUtilsMessageTypeFlagsEXT types,
                                                       const VkDebugUtilsMessengerCallbackDataEXT* data, void* user);
   bool create_instance(const DeviceDesc& desc);
-  bool create_surface(const NativeWindow& window);
+  bool create_surface(const SurfaceSource& source);
   bool pick_physical_device();
   bool create_device();
   VkCommandBuffer begin_immediate();

@@ -43,6 +43,15 @@ Then, in order:
 - [ ] M3 done-when: hot-reloading a texture **updates live on screen** (needs the SDK; the reload path itself is tested).
 - [ ] glTF skins and animation clips import (needed in M5; mesh import is done).
 
+### 5. Linux (first-class target since 2026-11-28; see master plan §3.0)
+The code is written for both, but **nothing has been built on Linux yet**: this PC has WSL enabled with no Linux distribution installed.
+- [ ] **Install a Linux environment** (needs you: admin + download): e.g. `wsl --install -d Ubuntu-24.04`, or a Linux PC/VM. Then the packages listed in README "Build (Linux)" and a vcpkg checkout.
+- [ ] Build and run all tests with `linux-debug` (GCC) and `linux-clang-debug`; fix whatever GCC/Clang warnings appear (`-Wall -Wextra -Werror` has never run).
+- [ ] Run the job-system and scene stress tests under `linux-tsan` (this also completes M1's "TSAN-like checks under clang" item).
+- [ ] Run the sandbox on X11 and on Wayland (window, resize, screenshot).
+- [ ] Build `linux-server` (headless) and run its tests.
+- [ ] Add a CI job (GitHub Actions, Windows + Linux) so both stay green on every push.
+
 ### 4. Rule exception in effect
 M2 can't finish without the SDK, so at the user's request (2026-11-28) work continues on the next milestones' SDK-free parts (M1 follow-up, M3 framework, M4) while M2 stays open. Each milestone is still only marked done when every done-when item is verified.
 
@@ -52,6 +61,13 @@ M2 can't finish without the SDK, so at the user's request (2026-11-28) work cont
 - vcpkg: the copy bundled with Visual Studio (`<VS>\VC\vcpkg`), manifest mode, baseline pinned in `vcpkg-configuration.json`.
 - Vulkan SDK: **not installed yet**. Installer 1.4.363.1 downloaded and signature-checked (LunarG, Inc. via DigiCert); the install is waiting on the Windows admin prompt (still open as of the last check). Needed for DXC (shaders) and the validation layers.
 - GPU: NVIDIA GeForce RTX 4060 Laptop GPU, driver 621.24, Vulkan 1.4.357; ray query, acceleration structures and mesh shaders available.
+
+## Cross-platform work (2026-11-28)
+
+- Master plan §3.0 and CLAUDE.md now make **Windows and Linux PCs both first-class targets**.
+- Vulkan window surfaces now come from SDL3 (`SDL_Vulkan_CreateSurface`: Win32, X11, Wayland) through an `rhi::SurfaceSource` callback; the Win32-only surface code is gone. vcpkg `sdl3` now builds with its `vulkan` feature. Sandbox screenshot is byte-identical to before.
+- `KILN_ASSERT` no longer passes a null printf format (would warn on GCC/Clang); POSIX `write_file` now `fsync`s before its atomic rename.
+- Presets added: `server-debug` (verified here: builds only core/math/asset/scene, 3 test suites pass), `linux-debug`, `linux-release`, `linux-clang-debug`, `linux-tsan`, `linux-server` (not yet run: see **Needs you §5**).
 
 ## M4: ECS and scene
 

@@ -22,6 +22,8 @@ Status: **M1 done (core + math)**. See `STATUS.md`.
 
 Each folder has its own `README.md` explaining what belongs in it.
 
+Targets: **Windows and Linux PCs** (both first-class), plus a headless dedicated server.
+
 ## Build (Windows)
 
 From a normal PowerShell, load the Visual Studio developer environment once per session, then:
@@ -35,4 +37,17 @@ ctest --preset debug --output-on-failure
 
 The first configure builds all vcpkg dependencies (about 8 minutes). Later configures reuse the vcpkg binary cache.
 
-Presets: `debug`, `release`, `relwithdebinfo`, and `asan` (debug + MSVC AddressSanitizer).
+Presets: `debug`, `release`, `relwithdebinfo`, `asan` (debug + MSVC AddressSanitizer), `server-debug` (headless: no window/GPU code).
+
+## Build (Linux)
+
+Needs GCC 13+ or Clang 17+, CMake 3.28+, Ninja, a vcpkg checkout (`VCPKG_ROOT` set), a Vulkan driver, and the packages vcpkg needs to build SDL3 on Linux. On Ubuntu/Debian:
+
+```sh
+sudo apt install build-essential ninja-build cmake pkg-config clang   libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev   libwayland-dev libxkbcommon-dev wayland-protocols libegl1-mesa-dev libdbus-1-dev libudev-dev
+cmake --preset linux-debug
+cmake --build --preset linux-debug
+ctest --preset linux-debug --output-on-failure
+```
+
+Other Linux presets: `linux-release`, `linux-clang-debug`, `linux-tsan` (Clang ThreadSanitizer), `linux-server` (headless).

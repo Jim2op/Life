@@ -72,8 +72,12 @@ int main(int argc, char** argv) {
   wdesc.hidden = cl.has("--hidden");
   if (!window.open(wdesc)) return 1;
 
-  const platform::Window::Native native = window.native();
-  const rhi::NativeWindow rhi_window{native.window, native.instance};
+  rhi::SurfaceSource surface_source;
+  surface_source.instance_extensions = platform::Window::vulkan_instance_extensions(&surface_source.extension_count);
+  surface_source.create = [](VkInstance instance, VkSurfaceKHR* out, void* user) {
+    return static_cast<platform::Window*>(user)->create_vulkan_surface(instance, out);
+  };
+  surface_source.user = &window;
   rhi::DeviceDesc ddesc;
   ddesc.app_name = "Kiln Sandbox";
 #if defined(NDEBUG)
@@ -81,7 +85,7 @@ int main(int argc, char** argv) {
 #else
   ddesc.validation = !cl.has("--no-validation");
 #endif
-  ddesc.window = &rhi_window;
+  ddesc.surface = &surface_source;
   rhi::Device device;
   if (!device.init(ddesc)) return 1;
 

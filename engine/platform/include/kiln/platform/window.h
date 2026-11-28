@@ -14,6 +14,7 @@ struct WindowDesc {
   uint32_t height = 720;
   bool resizable = true;
   bool hidden = false;  // for automated runs that need no visible window
+  bool vulkan = true;   // create the window for Vulkan rendering
 };
 
 // One OS window. Owns the SDL video subsystem while open. Not copyable.
@@ -33,12 +34,11 @@ class Window {
 
   bool is_open() const { return window_ != nullptr; }
 
-  // OS handles for graphics surface creation (Win32: HWND and HINSTANCE).
-  struct Native {
-    void* window = nullptr;
-    void* instance = nullptr;
-  };
-  Native native() const;
+  // Vulkan surface support through SDL3 (Win32, X11 and Wayland). Types are passed as void* so
+  // the platform layer needs no Vulkan headers: `vk_instance` is a VkInstance, `vk_surface_out`
+  // points at a VkSurfaceKHR.
+  static const char* const* vulkan_instance_extensions(uint32_t* count);
+  bool create_vulkan_surface(void* vk_instance, void* vk_surface_out) const;
 
   // Requests a new client size. The change arrives through pump_events() as a pixel-size update.
   void set_size(uint32_t width, uint32_t height);

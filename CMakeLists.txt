@@ -26,6 +26,12 @@ string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 option(KILN_HEADLESS "Build only headless-safe modules (server build)" OFF)
 option(KILN_BUILD_TESTS "Build unit tests" ON)
 option(KILN_ASAN "Build with AddressSanitizer (MSVC /fsanitize=address)" OFF)
+option(KILN_TSAN "Build with ThreadSanitizer (Clang/GCC on Linux)" OFF)
+
+if(KILN_TSAN AND NOT MSVC)
+  add_compile_options(-fsanitize=thread -g)
+  add_link_options(-fsanitize=thread)
+endif()
 
 if(KILN_ASAN AND MSVC)
   # ASan is incompatible with the /RTC runtime checks CMake adds to Debug.

@@ -31,6 +31,11 @@ AssertHandler set_assert_handler(AssertHandler handler) {
   return g_handler.exchange(handler != nullptr ? handler : &default_handler);
 }
 
+bool report_assert_plain(const char* expression, const char* file, int line) {
+  const AssertInfo info{expression, "", file, line};
+  return g_handler.load()(info);
+}
+
 bool report_assert(const char* expression, const char* file, int line, const char* format, ...) {
   char message[512];
   message[0] = '\0';

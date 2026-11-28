@@ -14,6 +14,7 @@
 #include <windows.h>
 #else
 #include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 namespace kiln::core {
@@ -180,7 +181,8 @@ FileError write_file(const char* path, const void* data, size_t size) {
   if (std::snprintf(tmp, sizeof(tmp), "%s.tmp~", path) >= static_cast<int>(sizeof(tmp))) return FileError::InvalidPath;
   std::FILE* f = std::fopen(tmp, "wb");
   if (f == nullptr) return FileError::WriteFailed;
-  const bool ok = size == 0 || std::fwrite(data, 1, size, f) == size;
+  bool ok = size == 0 || std::fwrite(data, 1, size, f) == size;
+  ok = ok && std::fflush(f) == 0 && ::fsync(::fileno(f)) == 0;  // on disk before the rename
   if (std::fclose(f) != 0 || !ok || std::rename(tmp, path) != 0) {
     std::remove(tmp);
     return FileError::WriteFailed;
