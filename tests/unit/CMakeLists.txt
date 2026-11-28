@@ -10,6 +10,7 @@ add_executable(kiln_core_tests
   core/test_hash.cpp
   core/test_containers.cpp
   core/test_jobs.cpp
+  core/test_file.cpp
 )
 target_link_libraries(kiln_core_tests PRIVATE kiln::core doctest::doctest)
 target_compile_options(kiln_core_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 /WX /utf-8 /EHsc>)
