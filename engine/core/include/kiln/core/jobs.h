@@ -29,10 +29,11 @@ class JobCounter {
   std::atomic<int32_t> value_{0};
 };
 
-// Fixed pool of worker threads with per-worker work-stealing queues.
+// Fixed pool of worker threads with per-worker lock-free work-stealing deques (Chase-Lev).
 //
 // - The thread that calls init() becomes worker 0 and runs jobs while it waits.
 // - Each worker pops its own newest job first (cache-warm) and steals the oldest job from others.
+// - Threads that are not workers submit into a small locked injection queue instead.
 // - Any thread may call run() and wait(); waiting threads execute jobs instead of blocking.
 // - Queue memory comes from the Allocator given to init(); run/wait/parallel_for never allocate.
 // - Job execution order is not deterministic. Jobs must write to separate outputs (or reduce in a
@@ -70,6 +71,7 @@ class JobSystem {
 
  private:
   struct Queue;
+  struct Injection;
   struct Worker;
 
   template <typename F>
@@ -84,6 +86,7 @@ class JobSystem {
 
   Allocator* alloc_ = nullptr;
   Queue* queues_ = nullptr;
+  Injection* injection_ = nullptr;
   Worker* threads_ = nullptr;
   uint32_t worker_count_ = 0;
   std::atomic<bool> stop_{false};

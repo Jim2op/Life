@@ -247,3 +247,16 @@ TEST_CASE("jobs: init and shutdown can repeat") {
   }
   CHECK(heap.live_allocations() == 0);
 }
+
+TEST_CASE("jobs: perf, parallel_for over 4M items in batches of 1024") {
+  System s(7);
+  constexpr uint32_t kCount = 4u << 20;
+  std::unique_ptr<float[]> values(new float[kCount]);
+  const auto t0 = std::chrono::steady_clock::now();
+  s.jobs.parallel_for(kCount, 1024, [&](uint32_t begin, uint32_t end) {
+    for (uint32_t i = begin; i < end; ++i) values[i] = static_cast<float>(i) * 0.5f + 1.0f;
+  });
+  const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+  MESSAGE("parallel_for 4M items / 4096 jobs: " << ms << " ms");
+  CHECK(values[kCount - 1] == static_cast<float>(kCount - 1) * 0.5f + 1.0f);
+}

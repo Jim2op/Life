@@ -27,19 +27,91 @@ thread_local uint32_t t_worker = JobSystem::kNotAWorker;
 using Semaphore = std::counting_semaphore<1 << 20>;
 }  // namespace
 
-// Bounded ring buffer guarded by a spinlock. The owner pushes/pops at the bottom (LIFO);
-// thieves take from the top (FIFO). Critical sections are a handful of instructions.
+// One queued job, stored as four atomic words so a thief may read a slot speculatively (before
+// its CAS on `top`) without a data race. If the CAS succeeds, the owner cannot have overwritten the
+// slot in between: reusing slot t needs top > t, which only a successful CAS can make true.
+struct PackedEntry {
+  std::atomic<uint64_t> w[4];
+
+  void store(const Job& job, JobCounter* counter) {
+    w[0].store(reinterpret_cast<uintptr_t>(job.fn), std::memory_order_relaxed);
+    w[1].store(reinterpret_cast<uintptr_t>(job.data), std::memory_order_relaxed);
+    w[2].store((uint64_t{job.end} << 32) | job.begin, std::memory_order_relaxed);
+    w[3].store(reinterpret_cast<uintptr_t>(counter), std::memory_order_relaxed);
+  }
+  void load(Job& job, JobCounter*& counter) const {
+    job.fn = reinterpret_cast<JobFn>(static_cast<uintptr_t>(w[0].load(std::memory_order_relaxed)));
+    job.data = reinterpret_cast<void*>(static_cast<uintptr_t>(w[1].load(std::memory_order_relaxed)));
+    const uint64_t range = w[2].load(std::memory_order_relaxed);
+    job.begin = static_cast<uint32_t>(range);
+    job.end = static_cast<uint32_t>(range >> 32);
+    counter = reinterpret_cast<JobCounter*>(static_cast<uintptr_t>(w[3].load(std::memory_order_relaxed)));
+  }
+};
+
+// Bounded Chase-Lev work-stealing deque (Le, Pop, Cohen, Zappa Nardelli, PPoPP 2013).
+// Only the owning worker calls push/pop; any thread may call steal.
 struct alignas(64) JobSystem::Queue {
+  alignas(64) std::atomic<int64_t> top{0};
+  alignas(64) std::atomic<int64_t> bottom{0};
+  PackedEntry* entries = nullptr;
+
+  static constexpr int64_t kMask = kQueueCapacity - 1;
+
+  bool push(const Job& job, JobCounter* counter) {
+    const int64_t b = bottom.load(std::memory_order_relaxed);
+    const int64_t t = top.load(std::memory_order_acquire);
+    if (b - t >= static_cast<int64_t>(kQueueCapacity)) return false;
+    entries[b & kMask].store(job, counter);
+    std::atomic_thread_fence(std::memory_order_release);
+    bottom.store(b + 1, std::memory_order_relaxed);
+    return true;
+  }
+
+  bool pop(Job& job, JobCounter*& counter) {
+    const int64_t b = bottom.load(std::memory_order_relaxed) - 1;
+    bottom.store(b, std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    int64_t t = top.load(std::memory_order_relaxed);
+    if (t > b) {  // empty
+      bottom.store(b + 1, std::memory_order_relaxed);
+      return false;
+    }
+    entries[b & kMask].load(job, counter);
+    if (t == b) {  // last element: race thieves for it
+      const bool won = top.compare_exchange_strong(t, t + 1, std::memory_order_seq_cst, std::memory_order_relaxed);
+      bottom.store(b + 1, std::memory_order_relaxed);
+      return won;
+    }
+    return true;
+  }
+
+  bool steal(Job& job, JobCounter*& counter) {
+    int64_t t = top.load(std::memory_order_acquire);
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    const int64_t b = bottom.load(std::memory_order_acquire);
+    if (t >= b) return false;
+    entries[t & kMask].load(job, counter);
+    return top.compare_exchange_strong(t, t + 1, std::memory_order_seq_cst, std::memory_order_relaxed);
+  }
+
+  bool maybe_nonempty() const {
+    return bottom.load(std::memory_order_relaxed) > top.load(std::memory_order_relaxed);
+  }
+};
+
+// Jobs submitted by threads that are not workers (I/O thread, tools, tests). Rare path: a small
+// ring under a spinlock, drained by workers when their own deque is empty.
+struct JobSystem::Injection {
   struct Entry {
     Job job;
     JobCounter* counter;
   };
-
   std::atomic_flag lock = ATOMIC_FLAG_INIT;
   Entry* entries = nullptr;
-  uint32_t top = 0;     // next to steal
-  uint32_t bottom = 0;  // next free slot
-  std::atomic<uint32_t> approx_size{0};
+  uint32_t head = 0;
+  uint32_t count = 0;
+  std::atomic<uint32_t> approx{0};
 
   void acquire() {
     while (lock.test_and_set(std::memory_order_acquire)) {
@@ -47,38 +119,26 @@ struct alignas(64) JobSystem::Queue {
     }
   }
   void release() { lock.clear(std::memory_order_release); }
-
   bool push(const Job& job, JobCounter* counter) {
     acquire();
-    const bool ok = bottom - top < kQueueCapacity;
+    const bool ok = count < kQueueCapacity;
     if (ok) {
-      entries[bottom & (kQueueCapacity - 1)] = {job, counter};
-      ++bottom;
-      approx_size.store(bottom - top, std::memory_order_relaxed);
+      entries[(head + count) & (kQueueCapacity - 1)] = {job, counter};
+      approx.store(++count, std::memory_order_relaxed);
     }
     release();
     return ok;
   }
-  bool pop(Entry& out) {
-    if (approx_size.load(std::memory_order_relaxed) == 0) return false;
+  bool pop(Job& job, JobCounter*& counter) {
+    if (approx.load(std::memory_order_relaxed) == 0) return false;
     acquire();
-    const bool ok = bottom != top;
+    const bool ok = count > 0;
     if (ok) {
-      --bottom;
-      out = entries[bottom & (kQueueCapacity - 1)];
-      approx_size.store(bottom - top, std::memory_order_relaxed);
-    }
-    release();
-    return ok;
-  }
-  bool steal(Entry& out) {
-    if (approx_size.load(std::memory_order_relaxed) == 0) return false;
-    acquire();
-    const bool ok = bottom != top;
-    if (ok) {
-      out = entries[top & (kQueueCapacity - 1)];
-      ++top;
-      approx_size.store(bottom - top, std::memory_order_relaxed);
+      const Entry& e = entries[head];
+      job = e.job;
+      counter = e.counter;
+      head = (head + 1) & (kQueueCapacity - 1);
+      approx.store(--count, std::memory_order_relaxed);
     }
     release();
     return ok;
@@ -111,9 +171,14 @@ bool JobSystem::init(uint32_t extra_workers, Allocator& allocator) {
   for (uint32_t i = 0; i < worker_count_; ++i) {
     new (&queues_[i]) Queue();
     queues_[i].entries =
-        static_cast<Queue::Entry*>(alloc_->allocate(sizeof(Queue::Entry) * kQueueCapacity, alignof(Queue::Entry)));
+        static_cast<PackedEntry*>(alloc_->allocate(sizeof(PackedEntry) * kQueueCapacity, alignof(PackedEntry)));
     if (queues_[i].entries == nullptr) return false;
+    for (uint32_t e = 0; e < kQueueCapacity; ++e) new (&queues_[i].entries[e]) PackedEntry();
   }
+  injection_ = new (alloc_->allocate(sizeof(Injection), alignof(Injection))) Injection();
+  injection_->entries = static_cast<Injection::Entry*>(
+      alloc_->allocate(sizeof(Injection::Entry) * kQueueCapacity, alignof(Injection::Entry)));
+  if (injection_->entries == nullptr) return false;
   wake_ = new (alloc_->allocate(sizeof(Semaphore), alignof(Semaphore))) Semaphore(0);
 
   t_worker = 0;
@@ -143,9 +208,13 @@ void JobSystem::shutdown() {
 
   alloc_->deallocate(threads_, sizeof(Worker) * worker_count_);
   for (uint32_t i = 0; i < worker_count_; ++i) {
-    alloc_->deallocate(queues_[i].entries, sizeof(Queue::Entry) * kQueueCapacity);
+    alloc_->deallocate(queues_[i].entries, sizeof(PackedEntry) * kQueueCapacity);
     queues_[i].~Queue();
   }
+  alloc_->deallocate(injection_->entries, sizeof(Injection::Entry) * kQueueCapacity);
+  injection_->~Injection();
+  alloc_->deallocate(injection_, sizeof(Injection));
+  injection_ = nullptr;
   alloc_->deallocate(queues_, sizeof(Queue) * worker_count_);
   sem->~Semaphore();
   alloc_->deallocate(wake_, sizeof(Semaphore));
@@ -163,31 +232,27 @@ void JobSystem::wake_one() {
 void JobSystem::run(const Job& job, JobCounter* counter) {
   KILN_ASSERT(job.fn != nullptr);
   if (counter != nullptr) counter->value_.fetch_add(1, std::memory_order_relaxed);
-  const uint32_t self = t_worker < worker_count_ ? t_worker : 0;
+  const uint32_t self = t_worker < worker_count_ ? t_worker : kNotAWorker;
   // A full queue means the producer is far ahead: help by running queued work, then retry.
-  while (!queues_[self].push(job, counter)) {
+  for (;;) {
+    const bool pushed = self != kNotAWorker ? queues_[self].push(job, counter) : injection_->push(job, counter);
+    if (pushed) break;
     Job other;
     JobCounter* other_counter = nullptr;
     if (try_get(self, other, other_counter)) execute(other, other_counter);
+    else KILN_CPU_RELAX();
   }
   wake_one();
 }
 
 bool JobSystem::try_get(uint32_t self, Job& job, JobCounter*& counter) {
-  Queue::Entry e;
-  if (self < worker_count_ && queues_[self].pop(e)) {
-    job = e.job;
-    counter = e.counter;
-    return true;
-  }
+  if (self < worker_count_ && queues_[self].pop(job, counter)) return true;
+  if (injection_->pop(job, counter)) return true;
   for (uint32_t k = 1; k <= worker_count_; ++k) {
-    const uint32_t victim = (self + k) % worker_count_;
+    const uint32_t victim = self < worker_count_ ? (self + k) % worker_count_ : k - 1;
     if (victim == self) continue;
-    if (queues_[victim].steal(e)) {
-      job = e.job;
-      counter = e.counter;
-      return true;
-    }
+    // A failed CAS means another thread took that job; move on rather than spin on one victim.
+    if (queues_[victim].maybe_nonempty() && queues_[victim].steal(job, counter)) return true;
   }
   return false;
 }

@@ -96,7 +96,7 @@ Started and finished 2026-11-28. One commit per task (`git log --oneline`).
 | TSAN-like checks under clang where available | **TSAN not run: not available here.** clang-cl isn't installed, and ThreadSanitizer doesn't support Windows. Substitute: the full suite (including every job stress test) passes under **MSVC AddressSanitizer** (`cmake --preset asan`). |
 
 ### Measurements and known issues
-- 1M single jobs pushed from one thread onto 8 threads: ~1.1 s in release (~1.1 µs/job). This is the worst case: every job goes to one queue and 7 thieves contend on its spinlock. Not an M1 criterion, but too slow for the long run. **Follow-up:** replace the per-queue spinlock with a lock-free Chase-Lev deque, measured against a jobs perf scenario, before M4 (ECS scheduler) relies on fine-grained jobs. Tracy on-demand made no difference to this number.
+- 1M single jobs pushed from one thread onto 8 threads: was ~1.17 s in release with spinlock queues. **Fixed (2026-11-28):** per-worker lock-free Chase-Lev deques (Le et al. 2013, slots stored as relaxed atomic words so speculative steals are race-free) plus a small locked injection queue for non-worker threads. Now **~0.19 s** (≈6× faster, ~0.19 µs/job); `parallel_for` over 4M items in 4096 jobs ≈ 2 ms. All 17 job tests pass 30/30 runs in debug, ASan and release.
 - `HashMap` iteration order is deterministic, but simulation code still must not depend on it (rule in `CLAUDE.md`).
 
 ## M0: Toolchain and skeleton project

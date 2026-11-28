@@ -93,6 +93,7 @@ bool BindlessHeap::init(Device& device, uint32_t max_sampled, uint32_t max_sampl
     KILN_VK_TRY(vkCreateSampler(d, &s, nullptr, &default_samplers_[i]), false);
     const BindlessIndex index = add_sampler(default_samplers_[i]);
     KILN_ASSERT(index == i);
+    (void)index;
   }
   KILN_LOG_INFO("rhi", "bindless heap: %u sampled images, %u samplers, %u storage images", max_sampled, max_samplers,
                 max_storage);
