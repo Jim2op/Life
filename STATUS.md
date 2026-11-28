@@ -10,7 +10,8 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M3: Assets, cooker and streaming | **In progress**: formats, cooker, streaming and hot reload built and tested; done-when needs MakeHuman (download approval) and mesh/texture rendering (Vulkan SDK) |
 | M4: ECS and scene | **Done** (2026-11-28) |
 | M5: Animation and skinning | **In progress**: all CPU work done and tested; GPU skinning/morphs and golden screenshots wait on the SDK |
-| M6–M13 | Not started |
+| M6: Physics engine, part 1 (rigid bodies) | **Done** (2026-11-28) |
+| M7–M13 | Not started |
 
 ## Needs you (blocked work, do these first when possible)
 
@@ -69,6 +70,37 @@ M2 can't finish without the SDK, so at the user's request (2026-11-28) work cont
 - vcpkg: the copy bundled with Visual Studio (`<VS>\VC\vcpkg`), manifest mode, baseline pinned in `vcpkg-configuration.json`.
 - Vulkan SDK: **not installed yet**. Installer 1.4.363.1 downloaded and signature-checked (LunarG, Inc. via DigiCert); the install is waiting on the Windows admin prompt (still open as of the last check). Needed for DXC (shaders) and the validation layers.
 - GPU: NVIDIA GeForce RTX 4060 Laptop GPU, driver 621.24, Vulkan 1.4.357; ray query, acceleration structures and mesh shaders available.
+
+## M6: Physics engine, part 1 (rigid bodies)
+
+Done 2026-11-28. Our own engine (`kiln::physics`, headless-safe, deterministic).
+
+### What was built
+- **Shapes**: sphere, capsule, box, convex hull, static triangle mesh (with a triangle BVH); mass/inertia helpers.
+- **Narrowphase**: GJK distance on shape cores (spheres = point + radius, capsules = segment + radius), EPA penetration, analytic sphere/capsule pairs (two points for parallel capsules), **box-box SAT + face clipping** (up to 4 points, edge-edge case), capsule end-sphere contacts on faces, conservative-advancement time of impact, raycasts (analytic sphere/box/capsule, Moller-Trumbore triangles, GJK for hulls).
+- **Broadphase**: Box2D-style dynamic AABB tree (SAH insertion, AVL rotations, fat boxes with motion prediction), box and ray queries.
+- **Solver**: sequential impulses (friction + normal) with warm starting matched by contact position, speculative contacts, separate non-linear position correction (no Baumgarte velocity bias, so no energy gain), restitution threshold, 4 substeps (pairs found once per step, narrowphase every substep).
+- **Islands + sleeping** (union-find, deterministic numbering, parallel island solve), **CCD** for flagged fast bodies against static geometry, **queries** (raycast, sphere sweep, sphere overlap), **collision layers** (32 layers + masks), **debug lines** (AABBs, contact normals), per-phase timings in `WorldStats`.
+
+### Done-when evidence (release)
+| Check | Result |
+|---|---|
+| 20-box stack stable for 10 s | Pass: top box 19.495 m (rest 19.5), max horizontal drift **11 mm**, whole stack asleep |
+| Capsule doesn't tunnel through a 1 cm wall at 50 m/s | Pass: capsule centre never passes 2.89 m (wall face 2.995 m minus radius 0.1 m) |
+| Energy doesn't explode over 60 s | Pass: 40 bouncing boxes/spheres in a walled pit, total energy never above the initial **64,954 J**, final 3,517 J |
+| Same inputs give bit-identical results on the same build | Pass: 300 bodies × 300 steps, identical state hash with **1, 1 and 7** worker threads |
+| 1000 bodies step in < 4 ms | Pass: **2.56–2.64 ms** average over the active landing phase, 6 runs out of 6 (worst single step ~6.5 ms during the mass landing) |
+
+### Findings fixed on the way
+- Stack drift 360 mm → 11 mm by going from 2 to 4 substeps (position iterations barely mattered).
+- Warm starting matched by clip-feature ids re-applied impulses at the wrong corners → now matched by contact position.
+- A data race: contacts kept by persistence could link two islands solved on different threads → every dynamic-dynamic contact now joins islands (determinism restored).
+- False sharing between islands solved on different threads made the step swing 2.6–6 ms per process → bodies and contacts are cache-line aligned.
+- Job system: idle workers now spin for 200 µs before sleeping, and the default worker count is one per **physical** core (SMT siblings slowed physics down); M4 stays at ~0.87 ms with 8 threads.
+
+### Known limits (for M7+)
+- Boxes/hulls on **triangle meshes** get one point per triangle per step plus persistent points (fine for capsules/spheres, which ragdolls use; flat boxes on meshes may rock). Fix with box-triangle clipping when props on meshes need it.
+- Hull inertia uses the hull's bounding box. CCD only sweeps against static/kinematic bodies (fast dynamic vs dynamic not swept).
 
 ## M5: Animation and skinning (in progress)
 
@@ -182,6 +214,7 @@ Started and finished 2026-11-28. One commit per task (`git log --oneline`).
 | TSAN-like checks under clang where available | **TSAN not run: not available here.** clang-cl isn't installed, and ThreadSanitizer doesn't support Windows. Substitute: the full suite (including every job stress test) passes under **MSVC AddressSanitizer** (`cmake --preset asan`). |
 
 ### Measurements and known issues
+- (Later: idle-spin window and physical-core default worker count, see M6.)
 - 1M single jobs pushed from one thread onto 8 threads: was ~1.17 s in release with spinlock queues. **Fixed (2026-11-28):** per-worker lock-free Chase-Lev deques (Le et al. 2013, slots stored as relaxed atomic words so speculative steals are race-free) plus a small locked injection queue for non-worker threads. Now **~0.19 s** (≈6× faster, ~0.19 µs/job); `parallel_for` over 4M items in 4096 jobs ≈ 2 ms. All 17 job tests pass 30/30 runs in debug, ASan and release.
 - `HashMap` iteration order is deterministic, but simulation code still must not depend on it (rule in `CLAUDE.md`).
 

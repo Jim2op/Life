@@ -4,6 +4,7 @@
 
 #include <tracy/Tracy.hpp>
 
+#include <chrono>
 #include <cstdio>
 #include <new>
 #include <semaphore>
@@ -157,8 +158,11 @@ uint32_t JobSystem::default_extra_workers() {
   // Leave hardware threads free for the OS, the render thread, file I/O and audio. Measured on a
   // 16-thread laptop (M4 perf probe): all 16 threads -> p99 5.7 ms / max 30 ms frame spikes from
   // preemption; 12 threads -> same median, max 1.0 ms.
+  // Also count physical cores, not SMT threads: two busy job threads on one core slow each other
+  // down (M6 probe on an 8-core/16-thread Ryzen: physics step 3.3 ms with 4-6 threads, 3.5 ms
+  // with 13, and some processes landed at 7 ms). Assume 2-way SMT when there are 8+ threads.
   const uint32_t hw = std::thread::hardware_concurrency();
-  if (hw >= 8) return hw - 4;
+  if (hw >= 8) return hw / 2 - 1;  // one thread per physical core, the caller included
   return hw > 2 ? hw - 2 : 1;
 }
 
@@ -306,7 +310,13 @@ void JobSystem::worker_main(uint32_t index) {
   tracy::SetThreadName(name);
   auto* sem = static_cast<Semaphore*>(wake_);
 
+  // Idle workers spin for a short, time-bounded window before sleeping: frames issue several
+  // parallel_for calls with short serial gaps between them, and waking a sleeping thread costs an
+  // OS round trip with unpredictable latency (measured: 1.7-5.5 ms swings in the physics step).
+  using clock = std::chrono::steady_clock;
+  constexpr auto kSpinWindow = std::chrono::microseconds(200);
   uint32_t idle = 0;
+  clock::time_point idle_since{};
   while (!stop_.load(std::memory_order_relaxed)) {
     Job job;
     JobCounter* counter = nullptr;
@@ -315,7 +325,8 @@ void JobSystem::worker_main(uint32_t index) {
       idle = 0;
       continue;
     }
-    if (++idle < 256) {
+    if (idle++ == 0) idle_since = clock::now();
+    if ((idle & 63) != 0 || clock::now() - idle_since < kSpinWindow) {
       KILN_CPU_RELAX();
       continue;
     }
