@@ -9,11 +9,25 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M2: Vulkan RHI and the first triangle → mesh | **In progress**: device, swapchain, clear, screenshot done; shaders and validation blocked on the Vulkan SDK |
 | M3–M13 | Not started |
 
+## Waiting on the Vulkan SDK
+
+Work that can't be done or verified until the Vulkan SDK (DXC shader compiler + validation layers) is installed. Do these first once it is, and tick them off here.
+
+- [ ] Confirm the install: `VULKAN_SDK` set, `dxc.exe` and `VkLayer_khronos_validation` present; restart the shell/app so the variable is picked up.
+- [ ] Re-run all GPU tests and `sandbox --frames 300 --resize-at 150` with validation **ON**; record "zero validation errors over 300 frames including a resize" (M2 done-when).
+- [ ] Check sync validation is active (the device log says "validation ON (+sync)").
+- [ ] DXC shader build step in CMake (HLSL → SPIR-V at build time, rebuild on change).
+- [ ] Graphics pipeline creation + pipeline cache (saved to disk, reloaded on start).
+- [ ] First triangle in the sandbox + golden screenshot.
+- [ ] glTF mesh with basic PBR + golden screenshot (M2 done-when).
+- [ ] Bindless descriptor heap test with a real shader reading through it (the heap itself can be built before the SDK).
+- [ ] RenderDoc capture check (needs RenderDoc installed, not the SDK).
+
 ## Environment
 
 - Windows 11, Visual Studio 18 (2026) Community with MSVC, CMake 4.4.3, Ninja (bundled with VS), Git 2.55.
 - vcpkg: the copy bundled with Visual Studio (`<VS>\VC\vcpkg`), manifest mode, baseline pinned in `vcpkg-configuration.json`.
-- Vulkan SDK: **not installed yet**. Installer 1.4.363.1 downloaded and signature-checked (LunarG, Inc. via DigiCert); the install is waiting on the Windows admin prompt. Needed for DXC (shaders) and the validation layers.
+- Vulkan SDK: **not installed yet**. Installer 1.4.363.1 downloaded and signature-checked (LunarG, Inc. via DigiCert); the install is waiting on the Windows admin prompt (still open as of the last check). Needed for DXC (shaders) and the validation layers.
 - GPU: NVIDIA GeForce RTX 4060 Laptop GPU, driver 621.24, Vulkan 1.4.357; ray query, acceleration structures and mesh shaders available.
 
 ## M2: Vulkan RHI and the first triangle → mesh (in progress)
@@ -29,9 +43,10 @@ Started 2026-11-28 without the Vulkan SDK: everything that needs only the driver
 - Tests: `kiln_rhi_tests` (headless device, buffer round trip through GPU copies, offscreen dynamic-rendering clear checked pixel by pixel, repeated create/destroy) and ctest `sandbox_300_frames_resize` (300 frames, resize at 150, screenshot). All pass in debug and release. Screenshot: `out/m2_clear.png` (960×540 after resize, expected slate colour).
 
 ### Blocked on the Vulkan SDK
-- DXC shader build step in CMake, pipelines, pipeline cache, the triangle and the glTF PBR mesh.
-- **Zero validation errors over 300 frames including a resize**: the run passes with 0 errors, but validation is **OFF** (layer not installed), so this is **not verified** yet.
-- Bindless descriptor heap, staging uploads, frame graph and debug camera can be built next without the SDK; RenderDoc capture check needs RenderDoc installed.
+See **Waiting on the Vulkan SDK** at the top of this file. In short: shaders, pipelines, the triangle and glTF mesh, and the zero-validation-errors check (the 300-frame run reports 0 errors, but with validation **OFF**, so it is **not verified**).
+
+### Can be built before the SDK
+Staging uploads, bindless descriptor heap (without a shader test), frame graph with automatic barriers, debug camera.
 
 ## M1: Core and math
 
