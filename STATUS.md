@@ -9,7 +9,8 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M2: Vulkan RHI and the first triangle → mesh | **In progress**: everything except shaders/pipelines/meshes is built; those and the validation check wait on the Vulkan SDK |
 | M3: Assets, cooker and streaming | **In progress**: formats, cooker, streaming and hot reload built and tested; done-when needs MakeHuman (download approval) and mesh/texture rendering (Vulkan SDK) |
 | M4: ECS and scene | **Done** (2026-11-28) |
-| M5–M13 | Not started |
+| M5: Animation and skinning | **In progress**: all CPU work done and tested; GPU skinning/morphs and golden screenshots wait on the SDK |
+| M6–M13 | Not started |
 
 ## Needs you (blocked work, do these first when possible)
 
@@ -27,6 +28,13 @@ Then, in order:
 - [ ] First triangle in the sandbox + golden screenshot.
 - [ ] glTF mesh with basic PBR + golden screenshot (M2 done-when).
 - [ ] Bindless heap test with a real shader reading through it.
+
+SDK work queued by later milestones (built CPU-side already; the GPU half waits for the SDK):
+- [ ] **M3**: sandbox renders the streamed cooked mesh with no frame over 2 ms; texture hot reload visible on screen.
+- [ ] **M5**: GPU linear-blend + dual-quaternion skinning shaders, checked against the CPU reference (`anim/skinning.h`) within tolerance.
+- [ ] **M5**: GPU morph targets (compute, sparse deltas) checked against `apply_morphs`; **50 active morphs < 0.5 ms GPU**.
+- [ ] **M5**: golden screenshots of the T-pose and mid-walk (procedural test humanoid, then the real rig at M8).
+- [ ] **M5**: visual check of the 60 s idle capture with the life layer (the numeric checks already pass).
 
 ### 2. Downloads that need your approval (Claude may not download files without a yes)
 - [ ] **MakeHuman / MPFB2 base assets (CC0)**: base mesh, skeleton, face/body morph targets, eyes, eyebrows, eyelashes, teeth, CC0 clothes. Needed for the M3 done-when (cook the base mesh + 50 targets) and everything after. Claude will state the exact files, source URL and size before downloading.
@@ -61,6 +69,29 @@ M2 can't finish without the SDK, so at the user's request (2026-11-28) work cont
 - vcpkg: the copy bundled with Visual Studio (`<VS>\VC\vcpkg`), manifest mode, baseline pinned in `vcpkg-configuration.json`.
 - Vulkan SDK: **not installed yet**. Installer 1.4.363.1 downloaded and signature-checked (LunarG, Inc. via DigiCert); the install is waiting on the Windows admin prompt (still open as of the last check). Needed for DXC (shaders) and the validation layers.
 - GPU: NVIDIA GeForce RTX 4060 Laptop GPU, driver 621.24, Vulkan 1.4.357; ray query, acceleration structures and mesh shaders available.
+
+## M5: Animation and skinning (in progress)
+
+Started 2026-11-28. Everything that runs on the CPU is done (`kiln::anim`, headless-safe).
+
+- **Runtime**: `Skeleton` (from cooked `.kskel` or procedural), local→model, skinning matrices; `Clip` (from `.kanim` or procedural) with interpolated sampling, looping, root-motion deltas that accumulate across loops, `strip_root_motion`.
+- **Blending**: lerp, per-joint masked blend, additive layers (make/apply, optional mask).
+- **IK**: analytic two-bone IK with a pole (Holden's method), look-at with angle limit and weight.
+- **Retargeting**: rotation-only onto a differently proportioned rig (body shape moves joints only, so it's exact), root motion scaled by height.
+- **CPU reference skinning**: LBS and dual-quaternion skinning, sparse morph application. The GPU versions must match these.
+- **Procedural test humanoid** (25 joints, any height) with T-pose / idle / walk (1.4 m/s root motion) clips; recorded in `data/source/LICENSES.md` as generated.
+- **Life layer** (`life.h`): breathing driven by smoothed exertion, non-repeating seeded weight shift + sway with two-bone foot IK, head drift, eye saccades, blinks; Full / Mid / Off LOD.
+
+### Done-when evidence so far
+| Check | Result |
+|---|---|
+| 60 s idle: breathing, weight shifts, blinks, no visible loop | Pass: weight-shift self-correlation ≤ **0.32** at any 5–30 s lag; blinks every 2–10 s; calm breathing 12–16/min, **38.9/min** after a sprint, **15.1/min** 30 s later |
+| No foot sliding (planted foot < 1 cm) | Pass: **0.29 mm** max drift over 60 s |
+| No pops | Pass: body joints change ≤ **0.025°** per frame; eye saccades ≤ 3.5° per frame (realistic, bounded at 8°) |
+| Two seeds out of sync; same seed identical | Pass: \|correlation\| < 0.5 between seeds; identical signals for the same seed |
+| Life layer, 200 characters with LOD ≤ 0.5 ms CPU | Pass: **0.04 ms** in release (20 full / 80 mid / 100 off, parallel) |
+| 50 morphs on GPU < 0.5 ms; golden T-pose / mid-walk screenshots | **Waiting on the SDK** (see Needs you) |
+| Other tests | 18 anim test cases incl. IK reach/pole, look-at limit, DQS vs LBS candy-wrapper (LBS collapses to < 0.02, DQS keeps 0.1), retargeting, additive round trip |
 
 ## Cross-platform work (2026-11-28)
 
