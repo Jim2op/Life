@@ -25,6 +25,17 @@ string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 # KILN_HEADLESS builds only what the dedicated server needs (no platform/rhi/render/audio/ui).
 option(KILN_HEADLESS "Build only headless-safe modules (server build)" OFF)
 option(KILN_BUILD_TESTS "Build unit tests" ON)
+option(KILN_ASAN "Build with AddressSanitizer (MSVC /fsanitize=address)" OFF)
+
+if(KILN_ASAN AND MSVC)
+  # ASan is incompatible with the /RTC runtime checks CMake adds to Debug.
+  string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+  string(REPLACE "/RTC1" "" CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG}")
+  add_compile_options(/fsanitize=address /Zi)
+  add_link_options(/INCREMENTAL:NO /DEBUG)
+  # Tests need the ASan runtime DLL that sits next to cl.exe.
+  get_filename_component(KILN_MSVC_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
+endif()
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake)
 include(KilnModule)

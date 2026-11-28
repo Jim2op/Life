@@ -2,7 +2,7 @@
 
 An online cops-vs-robbers open-world game with GTA-style mechanics, built on **Kiln**, a custom C++20/Vulkan engine.
 
-Status: **M0 (toolchain + skeleton project)**. See `STATUS.md`.
+Status: **M1 done (core + math)**. See `STATUS.md`.
 
 ## Where things are
 
@@ -34,3 +34,5 @@ ctest --preset debug --output-on-failure
 ```
 
 The first configure builds all vcpkg dependencies (about 8 minutes). Later configures reuse the vcpkg binary cache.
+
+Presets: `debug`, `release`, `relwithdebinfo`, and `asan` (debug + MSVC AddressSanitizer).

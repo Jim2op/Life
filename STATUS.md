@@ -5,14 +5,46 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | Milestone | State |
 |---|---|
 | M0: Toolchain and skeleton project | **Done** (2026-11-28) |
-| M1: Core and math | Next |
-| M2–M13 | Not started |
+| M1: Core and math | **Done** (2026-11-28) |
+| M2: Vulkan RHI | Next (needs the Vulkan SDK installed first) |
+| M3–M13 | Not started |
 
 ## Environment
 
 - Windows 11, Visual Studio 18 (2026) Community with MSVC, CMake 4.4.3, Ninja (bundled with VS), Git 2.55.
 - vcpkg: the copy bundled with Visual Studio (`<VS>\VC\vcpkg`), manifest mode, baseline pinned in `vcpkg-configuration.json`.
 - Vulkan SDK: **not installed yet**. Needed before M2.
+
+## M1: Core and math
+
+Started and finished 2026-11-28. One commit per task (`git log --oneline`).
+
+### What was built
+- `kiln::core`
+  - `assert.h`: `KILN_ASSERT`, `KILN_ASSERT_MSG`, `KILN_VERIFY`, swappable handler (on in Debug/RelWithDebInfo).
+  - `log.h`: thread-safe logger, up to 8 sinks, level filter, stack-only formatting (no heap).
+  - `allocator.h`: `HeapAllocator` (live + monotonic counters for the per-frame zero-allocation check), `LinearAllocator` (markers), `FrameArena` (double-buffered), `PoolAllocator` (free list, leak assert). The general allocator is the "simple" option from the plan (tracked OS heap); TLSF can replace it later behind the same interface.
+  - `handle.h`: `Handle<T>` (index + generation) and `HandlePool<T>` slot map.
+  - `array.h` / `small_vector.h` / `hash_map.h`: explicit-allocator containers. HashMap is linear probing with backward-shift erase and deterministic iteration order.
+  - `hash.h` / `string_id.h`: FNV-1a (constexpr), xxHash64 (own implementation, reference vectors), `StringId` + `_sid` literal + debug interning.
+  - `jobs.h`: work-stealing job system (per-worker queues, owner LIFO / thief FIFO), `JobCounter`, waiting threads run jobs, `parallel_for` (function pointer or lambda), Tracy zones + thread names, no allocations after `init`.
+  - `file.h`: `read_file` / atomic `write_file` (tmp + flush + rename), UTF-8 paths, `AsyncFileReader` (one I/O thread, caller-owned requests, cancel on shutdown).
+- `kiln::math` (new module, headless-safe): Vec2/Vec3/Vec4 (SSE + scalar fallback), Quat, Mat3/Mat4 (SSE products, double-precision inverse), projections (RH zero-to-one, reversed-Z infinite, ortho), `look_at`, `Transform` + `decompose`, AABB/Sphere/Plane/Ray/Frustum. Conventions in `engine/math/include/kiln/math/scalar.h`.
+- New `asan` preset (MSVC AddressSanitizer). Tracy switched to `on-demand` (it only records while a viewer is connected, so long runs don't grow memory).
+
+### Done-when evidence
+| Check | Result |
+|---|---|
+| More than 150 unit tests | **185 test cases** (110 core + 75 math), 63,474 assertions, all pass in debug, release and asan. In release 3 assert tests are compiled out (182 run). |
+| Quaternion slerp accuracy | Constant angular speed within 1e-4 rad over 200 random pairs × 9 steps; endpoints exact; shortest path; stable for near-identical inputs |
+| Decomposition accuracy | 2000 random TRS: translation error 0, scale 2.1e-6, rotation 4.5e-7 rad. Rebuilt matrix max error 1.1e-6 (1000 cases). Mirrored matrices handled. |
+| Matrix inverse error < 1e-5 | Worst max \|M·inv(M) − I\| = **9.5e-7** (1000 random TRS), **1.8e-7** (1000 dense) |
+| Job stress: 1M jobs, none lost or duplicated | Pass: 1M jobs from one thread; 1M leaves spawned by 1000 jobs on all workers; 400k jobs from 4 concurrent submitter threads. Each job marks its own slot; every slot checked == 1. 30 consecutive runs of all 16 job tests: 0 failures. |
+| TSAN-like checks under clang where available | **TSAN not run: not available here.** clang-cl isn't installed, and ThreadSanitizer doesn't support Windows. Substitute: the full suite (including every job stress test) passes under **MSVC AddressSanitizer** (`cmake --preset asan`). |
+
+### Measurements and known issues
+- 1M single jobs pushed from one thread onto 8 threads: ~1.1 s in release (~1.1 µs/job). This is the worst case: every job goes to one queue and 7 thieves contend on its spinlock. Not an M1 criterion, but too slow for the long run. **Follow-up:** replace the per-queue spinlock with a lock-free Chase-Lev deque, measured against a jobs perf scenario, before M4 (ECS scheduler) relies on fine-grained jobs. Tracy on-demand made no difference to this number.
+- `HashMap` iteration order is deterministic, but simulation code still must not depend on it (rule in `CLAUDE.md`).
 
 ## M0: Toolchain and skeleton project
 

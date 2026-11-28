@@ -27,3 +27,7 @@ target_link_libraries(kiln_math_tests PRIVATE kiln::math doctest::doctest)
 target_compile_options(kiln_math_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 /WX /utf-8 /EHsc>)
 target_compile_definitions(kiln_math_tests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 add_test(NAME kiln_math_tests COMMAND kiln_math_tests)
+
+if(KILN_ASAN AND MSVC)
+  set_tests_properties(kiln_core_tests kiln_math_tests PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${KILN_MSVC_BIN}")
+endif()
