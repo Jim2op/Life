@@ -277,12 +277,25 @@ void Ragdoll::drive_to(const Transform* target_model) {
 }
 
 void Ragdoll::pre_step(float /*dt*/) {
-  if (root_drive_ <= 0.0f || !has_root_target_ || bodies_.empty()) return;
+  if (bodies_.empty()) return;
   const physics::BodyId root = bodies_[0];
-  const Pose p = world_->pose(root);
-  const Vec3 v = (root_target_.translation - p.position) * root_drive_;
-  const Vec3 w = rotation_vector(normalize(root_target_.rotation * conjugate(p.rotation))) * root_drive_;
-  world_->set_velocity(root, v, w);
+  if (root_drive_ <= 0.0f || !has_root_target_) {
+    if (world_->driven(root)) world_->clear_drive(root);
+    return;
+  }
+  // The pelvis "hand of god" as a solver-level body drive: it holds the pelvis (orientation included) inside every substep, where the old
+  // once-per-frame velocity reset lost to the heavy upper body (a kneel used to fold backwards).
+  float mass = 0.0f;
+  for (const RagdollPart& p : parts_) mass += p.mass;
+  physics::BodyDrive d;
+  d.target = {root_target_.translation, root_target_.rotation};
+  d.linear_stiffness = root_drive_;
+  d.angular_stiffness = root_drive_;
+  // Budgets well above what the legs' motors can push with, so the pelvis is where the controller
+  // says (as the old velocity reset was) and leg motors settle onto it instead of fighting it.
+  d.max_force = 20.0f * mass * 9.81f;
+  d.max_torque = 60.0f * mass;
+  world_->set_drive(root, d);
 }
 
 int32_t Ragdoll::apply_hit(Vec3 point, Vec3 impulse) {

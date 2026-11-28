@@ -161,6 +161,17 @@ void PhysicsWorld::apply_impulse(BodyId id, Vec3 impulse, Vec3 point) {
 
 void PhysicsWorld::wake(BodyId id) { wake_island_of(id.index); }
 
+void PhysicsWorld::set_drive(BodyId id, const BodyDrive& drive) {
+  Body& b = (*bodies_)[id.index];
+  if (!b.dynamic()) return;
+  b.driven = true;
+  b.drive = drive;
+  wake(id);
+}
+
+void PhysicsWorld::clear_drive(BodyId id) { (*bodies_)[id.index].driven = false; }
+bool PhysicsWorld::driven(BodyId id) const { return (*bodies_)[id.index].driven; }
+
 void PhysicsWorld::wake_island_of(uint32_t body) {
   (*bodies_)[body].awake = true;
   (*bodies_)[body].sleep_timer = 0;
@@ -577,6 +588,23 @@ void PhysicsWorld::solve_island(const Island& is, float dt) {
     B.v += P * B.inv_mass;
     B.w += B.inv_inertia_world * cross(c.rb, P);
   }
+  // Body drives: target velocities from the pose error, effective masses per world axis.
+  bool any_drive = false;
+  for (uint32_t k = 0; k < is.body_count; ++k) {
+    Body& b = (*bodies_)[island_bodies_[is.first_body + k]];
+    if (!b.driven) continue;
+    any_drive = true;
+    const BodyDrive& d = b.drive;
+    b.drive_v = d.target_velocity + (d.target.position - b.pose.position) * d.linear_stiffness;
+    b.drive_w = shortest_rotation_vector(normalize(d.target.rotation * conjugate(b.pose.rotation))) * d.angular_stiffness;
+    b.drive_lin_impulse = b.drive_ang_impulse = {0, 0, 0};
+    for (int a = 0; a < 3; ++a) {
+      Vec3 e{0, 0, 0};
+      e[a] = 1.0f;
+      const float k_ = dot(e, b.inv_inertia_world * e);
+      b.drive_ang_mass[a] = k_ > 0 ? 1.0f / k_ : 0.0f;
+    }
+  }
   for (uint32_t it = 0; it < settings_.velocity_iterations; ++it) {
     for (uint32_t k = 0; k < is.contact_count; ++k) {
       Contact& c = (*contacts_)[island_contacts_[is.first_contact + k]];
@@ -611,6 +639,34 @@ void PhysicsWorld::solve_island(const Island& is, float dt) {
     }
     // Joints last in each iteration: they get the final say, so limbs stay attached on impacts.
     for (uint32_t k = 0; k < is.joint_count; ++k) solve_joint_velocity((*joints_)[island_joints_[is.first_joint + k]]);
+    // Drives after the joints: within their force budget they are the "hand of god" and get the
+    // last word on the driven body (joints still pull the rest of the body along next iteration).
+    if (any_drive) solve_drives(is, dt);
+  }
+}
+
+// Body drives: last in each iteration (see solve_island).
+void PhysicsWorld::solve_drives(const Island& is, float dt) {
+  for (uint32_t k = 0; k < is.body_count; ++k) {
+    Body& b = (*bodies_)[island_bodies_[is.first_body + k]];
+    if (!b.driven) continue;
+    const float max_lin = b.drive.max_force * dt, max_ang = b.drive.max_torque * dt;
+    if (b.drive.linear_stiffness > 0.0f || length_sq(b.drive.target_velocity) > 0.0f) {
+      for (int a = 0; a < 3; ++a) {
+        const float old = b.drive_lin_impulse[a];
+        b.drive_lin_impulse[a] = clamp(old + (b.drive_v[a] - b.v[a]) * b.mass, -max_lin, max_lin);
+        b.v[a] += (b.drive_lin_impulse[a] - old) * b.inv_mass;
+      }
+    }
+    if (b.drive.angular_stiffness > 0.0f) {
+      for (int a = 0; a < 3; ++a) {
+        const float old = b.drive_ang_impulse[a];
+        b.drive_ang_impulse[a] = clamp(old + (b.drive_w[a] - b.w[a]) * b.drive_ang_mass[a], -max_ang, max_ang);
+        Vec3 e{0, 0, 0};
+        e[a] = b.drive_ang_impulse[a] - old;
+        b.w += b.inv_inertia_world * e;
+      }
+    }
   }
 }
 

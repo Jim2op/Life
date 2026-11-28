@@ -4,6 +4,7 @@
 
 #include <kiln/physics/world.h>
 
+#include <cmath>
 #include <new>
 
 namespace kiln::physics {
@@ -40,6 +41,12 @@ struct alignas(64) PhysicsWorld::Body {
   uint32_t proxy = DynamicTree::kNull;
   uint32_t island = ~0u;
   uint64_t user = 0;
+  // Body drive (world.h BodyDrive) and its per-substep solver data.
+  bool driven = false;
+  BodyDrive drive;
+  Vec3 drive_v{0, 0, 0}, drive_w{0, 0, 0};              // target velocities this substep
+  Vec3 drive_lin_impulse{0, 0, 0}, drive_ang_impulse{0, 0, 0};
+  float drive_ang_mass[3] = {0, 0, 0};
   bool dynamic() const { return motion == MotionType::Dynamic; }
 };
 
@@ -99,6 +106,14 @@ struct alignas(64) PhysicsWorld::Joint {
   float motor_max_impulse = 0;
 };
 
+
+// Shortest rotation `d` as a rotation vector (axis * angle).
+inline Vec3 shortest_rotation_vector(const Quat& d_in) {
+  const Quat d = d_in.w < 0 ? Quat{-d_in.x, -d_in.y, -d_in.z, -d_in.w} : d_in;
+  const float s = length(d.xyz());
+  if (s < 1e-9f) return d.xyz() * 2.0f;
+  return d.xyz() * (2.0f * std::atan2(s, d.w) / s);
+}
 
 inline Mat3 world_inv_inertia(const Quat& q, Vec3 inv_local) {
   const Mat3 r = Mat3::from_quat(q);

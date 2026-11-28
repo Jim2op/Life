@@ -88,6 +88,19 @@ struct JointDesc {
   float motor_stiffness = 20.0f;  // Pose mode: 1/s, how fast the error is closed
 };
 
+// A soft "hand of god" on one dynamic body: pulls it towards a target pose with limited force and
+// torque, solved inside the velocity iterations of every substep (like a joint motor attached to
+// the world). Used for a character's pelvis while it stands, kneels or is carried; stronger
+// joints and contacts still win, and the limits keep it from launching anything.
+struct BodyDrive {
+  Pose target;
+  Vec3 target_velocity{0, 0, 0};   // feed-forward (the target is moving)
+  float linear_stiffness = 0.0f;   // 1/s: how fast position error is closed (0 = position free)
+  float angular_stiffness = 0.0f;  // 1/s: the same for orientation (0 = orientation free)
+  float max_force = 0.0f;          // N per axis
+  float max_torque = 0.0f;         // N*m per axis
+};
+
 struct RayHit {
   BodyId body;
   Vec3 position;
@@ -145,6 +158,9 @@ class PhysicsWorld {
   void set_velocity(BodyId id, Vec3 linear, Vec3 angular);
   void apply_impulse(BodyId id, Vec3 impulse, Vec3 world_point);
   void wake(BodyId id);
+  void set_drive(BodyId id, const BodyDrive& drive);  // replaces any previous drive; wakes the body
+  void clear_drive(BodyId id);
+  bool driven(BodyId id) const;
   float mass(BodyId id) const;
 
   bool raycast(Vec3 origin, Vec3 direction, float max_distance, uint32_t layer_mask, RayHit& hit) const;
@@ -188,6 +204,7 @@ class PhysicsWorld {
   void collide_pair(Pair& p);
   void build_islands();
   void solve_island(const Island& island, float dt);
+  void solve_drives(const Island& island, float dt);
   void solve_positions(const Island& island);
   void integrate_velocities(float dt);
   void integrate_positions(float dt);

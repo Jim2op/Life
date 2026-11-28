@@ -57,6 +57,8 @@ class ReactionController {
   ReactionState state() const { return state_; }
   const ReactionStats& stats() const { return stats_; }
   Vec3 capture_point() const;
+  Vec3 planted_foot(int f) const { return feet_[f].planted; }
+  Vec3 measured_foot(int f) const;  // the foot bone's world position from the ragdoll
   Vec3 body_velocity() const { return velocity_; }
 
  private:
@@ -95,6 +97,15 @@ class ReactionController {
   Vec3 fall_dir_{0, 0, 1};
   float brace_ = 0.0f;       // 0..1 arm brace blend
   float brace_spread_ = 0.0f;  // seeded: how high the arms reach
+  Vec3 fall_local_{0, 0, 1};   // fall direction in the body's frame
+  math::Quat stand_facing_ = math::Quat::identity();
+  math::Quat stand_foot_model_[2] = {math::Quat::identity(), math::Quat::identity()};
+  bool backward_ = false;
+  float fall_t_ = 0.0f;        // time since the fall started
+  float relax_ = 0.0f;         // 0..1 after landing: tension drains away
+  float settle_t_ = 0.0f;      // how long the body has been still
+  float still_t_ = 0.0f;       // how long the standing body has been at rest
+  float arm_muscle_ = 1.0f, slack_muscle_ = 0.35f;
   // Flinch reflex after each impact: a seeded, decaying posture change (head turns away,
   // shoulders hunch, torso twists) so even near-identical hits look different.
   float flinch_ = 0.0f;      // 0..1, decays

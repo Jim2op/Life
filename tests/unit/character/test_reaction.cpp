@@ -107,19 +107,32 @@ TEST_CASE("M7c: light shove absorbed, medium shove recovered in 1-3 steps, heavy
   }
 }
 
-TEST_CASE("M7c: a hit to the leg drops the character to a knee") {
-  Stage s;
-  Actor& a = s.add(kDefault, 3);
-  s.step(30);
-  const Vec3 shin = s.world.pose(a.ragdoll.body(11)).position;  // calf_l
-  a.ctl.impact(shin + Vec3{0, 0, -0.05f}, {0, 0, 30});
-  s.step(120);
-  const float knee_y = s.world.pose(a.ragdoll.body(11)).position.y - 0.2f;  // knee end of the calf
-  const float pelvis_y = s.world.pose(a.ragdoll.body(0)).position.y;
-  MESSAGE("knee drop: state " << int(a.ctl.state()) << ", pelvis y " << pelvis_y << ", calf centre y " << knee_y + 0.2f);
-  CHECK(a.ctl.state() == ReactionState::Kneeling);
-  CHECK(pelvis_y < 0.95f * 0.75f);  // dropped by a quarter or more
-  CHECK_FALSE(a.ctl.stats().fell);
+TEST_CASE("M7c: a hit to the leg drops the character to a knee, torso upright, from any side") {
+  // Regression: a kick from behind used to fold the body onto its back (found in the sandbox demo);
+  // the old test only checked pelvis height, which a collapsed body also passes.
+  for (int d = 0; d < 4; ++d) {
+    Stage s;
+    Actor& a = s.add(kDefault, 3u + static_cast<uint64_t>(d));
+    s.step(30);
+    const float ang = kTwoPi * static_cast<float>(d) / 4.0f;
+    const Vec3 dir{std::sin(ang), 0, std::cos(ang)};
+    const Vec3 shin = s.world.pose(a.ragdoll.body(11)).position;  // calf_l
+    a.ctl.impact(shin - dir * 0.05f, dir * 30.0f);
+    float lowest_head = 9;
+    for (int f = 0; f < 120; ++f) {
+      s.step(1);
+      lowest_head = std::min(lowest_head, s.world.pose(a.ragdoll.body(3)).position.y);
+    }
+    const float pelvis_y = s.world.pose(a.ragdoll.body(0)).position.y;
+    const float head_y = s.world.pose(a.ragdoll.body(3)).position.y;
+    MESSAGE("knee drop from " << int(ang * 57.3f) << " deg: state " << int(a.ctl.state()) << ", pelvis y " << pelvis_y << ", head y "
+                              << head_y << " (lowest " << lowest_head << ")");
+    CHECK(a.ctl.state() == ReactionState::Kneeling);
+    CHECK(pelvis_y < 0.95f * 0.75f);       // dropped by a quarter or more
+    CHECK(head_y > pelvis_y + 0.45f);      // torso upright
+    CHECK(lowest_head > 0.9f);             // never folded over on the way down
+    CHECK_FALSE(a.ctl.stats().fell);
+  }
 }
 
 TEST_CASE("M7c: the same push makes a slim body step further than a heavy one") {
@@ -156,7 +169,12 @@ TEST_CASE("M7c: every extreme preset reacts stably to light, medium and heavy sh
       }
       MESSAGE(std::string(b.name) << " shove " << strength << ": steps " << a.ctl.stats().steps << ", fell " << a.ctl.stats().fell
                                   << ", max part speed " << max_speed << " m/s, lowest part y " << lowest
-                                  << ", pose error at 5 s " << a.ragdoll.max_pose_error() << " rad");
+                                  << ", pose error at 5 s " << a.ragdoll.max_pose_error() << " rad (worst part " << [&] {
+                                       uint32_t w = 0;
+                                       for (uint32_t i = 1; i < a.ragdoll.part_count(); ++i)
+                                         if (a.ragdoll.pose_error(i) > a.ragdoll.pose_error(w)) w = i;
+                                       return w;
+                                     }() << ")");
       CHECK(max_speed < 12.0f);  // no explosion
       CHECK(lowest > -0.02f);    // nothing sinks through the floor
       if (!a.ctl.stats().fell) CHECK(a.ragdoll.max_pose_error() < 0.35f);  // back near the standing pose
@@ -166,10 +184,38 @@ TEST_CASE("M7c: every extreme preset reacts stably to light, medium and heavy sh
   }
 }
 
+TEST_CASE("M7c: heavy falls in every direction land plausibly and come to rest") {
+  // Regression: a backward fall used to pivot over the head (feet in the air) and the braced arms
+  // kept the body twitching so it never reached Down (found in the sandbox character demo).
+  for (int d = 0; d < 8; ++d) {
+    Stage s;
+    Actor& a = s.add(kDefault, 600u + static_cast<uint64_t>(d));
+    s.step(30);
+    const float ang = kTwoPi * static_cast<float>(d) / 8.0f;
+    const Vec3 dir{std::sin(ang), 0, std::cos(ang)};
+    a.ctl.impact(chest_point(a, s) - dir * 0.1f, dir * 190.0f);
+    float highest_foot = 0;
+    int down_frame = -1;
+    for (int f = 0; f < 330; ++f) {
+      s.step(1);
+      if (a.ctl.stats().fell)
+        for (uint32_t foot : {12u, 15u}) highest_foot = std::max(highest_foot, s.world.pose(a.ragdoll.body(foot)).position.y);
+      if (down_frame < 0 && a.ctl.state() == ReactionState::Down) down_frame = f;
+    }
+    MESSAGE("fall towards " << int(ang * 57.3f) << " deg: down after " << down_frame / 60.0f << " s, highest foot " << highest_foot
+                            << " m, face " << int(a.ragdoll.facing()));
+    CHECK(a.ctl.stats().fell);
+    CHECK(down_frame >= 0);
+    CHECK(highest_foot < 0.7f);
+  }
+}
+
 TEST_CASE("M7c: 200 hits at random points and strengths all move differently") {
   constexpr int kHits = 200;
   constexpr int kSamples = 9;  // joint angles sampled over the first 1.5 s
   std::vector<std::vector<float>> traj(kHits);
+  uint32_t hit_part[kHits];
+  float hit_strength[kHits];
   uint32_t seed = 4242;
   auto rnd = [&] { return (seed = seed * 1664525u + 1013904223u) / 4294967296.0f; };
   for (int h = 0; h < kHits; ++h) {
@@ -177,9 +223,11 @@ TEST_CASE("M7c: 200 hits at random points and strengths all move differently") {
     Actor& a = s.add(kDefault, 1000u + static_cast<uint64_t>(h));
     s.step(20);
     const uint32_t part = static_cast<uint32_t>(rnd() * 16.0f) % 16;
+    hit_part[h] = part;
     const Vec3 p = s.world.pose(a.ragdoll.body(part)).position + Vec3{rnd() * 0.1f - 0.05f, rnd() * 0.1f - 0.05f, -0.05f};
     const float ang = rnd() * kTwoPi;
-    a.ctl.impact(p, Vec3{std::sin(ang), 0.1f, std::cos(ang)} * (10.0f + rnd() * 80.0f));
+    hit_strength[h] = 10.0f + rnd() * 80.0f;
+    a.ctl.impact(p, Vec3{std::sin(ang), 0.1f, std::cos(ang)} * hit_strength[h]);
     for (int k = 0; k < kSamples; ++k) {
       s.step(10);
       for (uint32_t i = 1; i < a.ragdoll.part_count(); ++i) {
@@ -189,6 +237,7 @@ TEST_CASE("M7c: 200 hits at random points and strengths all move differently") {
     }
   }
   float closest = 1e9f;
+  int pair_i = -1, pair_j = -1;
   for (int i = 0; i < kHits; ++i)
     for (int j = i + 1; j < kHits; ++j) {
       float d = 0;
@@ -196,9 +245,11 @@ TEST_CASE("M7c: 200 hits at random points and strengths all move differently") {
         const float e = traj[static_cast<size_t>(i)][k] - traj[static_cast<size_t>(j)][k];
         d += e * e;
       }
-      closest = std::min(closest, std::sqrt(d / static_cast<float>(traj[0].size())));
+      const float rms = std::sqrt(d / static_cast<float>(traj[0].size()));
+      if (rms < closest) closest = rms, pair_i = i, pair_j = j;
     }
-  MESSAGE("200 hits: closest pair RMS joint-quaternion distance " << closest << " (~" << degrees(2.0f * closest) << " deg)");
+  MESSAGE("200 hits: closest pair RMS joint-quaternion distance " << closest << " (~" << degrees(2.0f * closest) << " deg), hits " << pair_i << " and " << pair_j << ", parts " << hit_part[pair_i] << "/" << hit_part[pair_j]
+                          << ", strengths " << hit_strength[pair_i] << "/" << hit_strength[pair_j]);
   CHECK(closest > 1e-3f);
 }
 
