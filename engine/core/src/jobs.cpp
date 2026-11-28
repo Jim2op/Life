@@ -154,8 +154,12 @@ JobSystem::~JobSystem() { shutdown(); }
 uint32_t JobSystem::this_worker() { return t_worker; }
 
 uint32_t JobSystem::default_extra_workers() {
+  // Leave hardware threads free for the OS, the render thread, file I/O and audio. Measured on a
+  // 16-thread laptop (M4 perf probe): all 16 threads -> p99 5.7 ms / max 30 ms frame spikes from
+  // preemption; 12 threads -> same median, max 1.0 ms.
   const uint32_t hw = std::thread::hardware_concurrency();
-  return hw > 1 ? hw - 1 : 1;
+  if (hw >= 8) return hw - 4;
+  return hw > 2 ? hw - 2 : 1;
 }
 
 bool JobSystem::init(uint32_t extra_workers, Allocator& allocator) {

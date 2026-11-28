@@ -7,7 +7,9 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M0: Toolchain and skeleton project | **Done** (2026-11-28) |
 | M1: Core and math | **Done** (2026-11-28) |
 | M2: Vulkan RHI and the first triangle → mesh | **In progress**: everything except shaders/pipelines/meshes is built; those and the validation check wait on the Vulkan SDK |
-| M3–M13 | Not started |
+| M3: Assets, cooker and streaming | **In progress**: formats, cooker, streaming and hot reload built and tested; done-when needs MakeHuman (download approval) and mesh/texture rendering (Vulkan SDK) |
+| M4: ECS and scene | **Done** (2026-11-28) |
+| M5–M13 | Not started |
 
 ## Needs you (blocked work, do these first when possible)
 
@@ -35,6 +37,12 @@ Then, in order:
 - [ ] **RenderDoc** (M2 done-when: "RenderDoc capture works").
 - [ ] **Tracy profiler viewer** (to look at the Tracy zones; the engine already records them on demand).
 
+### M3 / M4 items waiting on the above
+- [ ] M3 done-when: cook the **real** MakeHuman base mesh + 50 targets (needs the download in section 2; the pipeline is already proven on a generated MakeHuman-style OBJ with 50 `.target` files).
+- [ ] M3 done-when: sandbox streams the cooked mesh with no frame over 2 ms **while rendering it** (needs the SDK for shaders). Streaming alone already stays within budget (see M3 below). Use an update budget of ~1.4 ms so budget + one item stays under 2 ms.
+- [ ] M3 done-when: hot-reloading a texture **updates live on screen** (needs the SDK; the reload path itself is tested).
+- [ ] glTF skins and animation clips import (needed in M5; mesh import is done).
+
 ### 4. Rule exception in effect
 M2 can't finish without the SDK, so at the user's request (2026-11-28) work continues on the next milestones' SDK-free parts (M1 follow-up, M3 framework, M4) while M2 stays open. Each milestone is still only marked done when every done-when item is verified.
 
@@ -44,6 +52,37 @@ M2 can't finish without the SDK, so at the user's request (2026-11-28) work cont
 - vcpkg: the copy bundled with Visual Studio (`<VS>\VC\vcpkg`), manifest mode, baseline pinned in `vcpkg-configuration.json`.
 - Vulkan SDK: **not installed yet**. Installer 1.4.363.1 downloaded and signature-checked (LunarG, Inc. via DigiCert); the install is waiting on the Windows admin prompt (still open as of the last check). Needed for DXC (shaders) and the validation layers.
 - GPU: NVIDIA GeForce RTX 4060 Laptop GPU, driver 621.24, Vulkan 1.4.357; ray query, acceleration structures and mesh shaders available.
+
+## M4: ECS and scene
+
+Done 2026-11-28 (built while M2/M3 wait on the user, see "Rule exception").
+
+### What was built (`kiln::scene`, headless-safe)
+- **Archetype ECS** (`world.h`): entities with generations, type-erased packed columns (any nothrow-movable component), O(1) column lookup and add/remove edges per archetype, `each<Ts...>` and job-parallel `each_parallel<Ts...>`, `Commands` for deferred structural changes, deterministic iteration order, up to 64 component types.
+- **Transform hierarchy** (`hierarchy.h`): flat depth-sorted arrays, dirty flags with propagation (only changed subtrees recompute), parallel per depth level, reparent/destroy-subtree, previous-step transforms for interpolation.
+- **System scheduler** (`scheduler.h`): systems declare reads/writes; non-conflicting systems share a stage and run as parallel jobs; results equal sequential declaration order.
+- **Render snapshot** (`snapshot.h`): lock-free triple buffer (`RenderSnapshot` with reusable item array), so game and render threads never wait on each other.
+- **Fixed-timestep clock** with interpolation alpha and a spiral-of-death guard.
+
+### Done-when evidence
+| Check | Result |
+|---|---|
+| 100k transformed entities update in < 2 ms (release) | **Pass**: 10k roots × 9 children = 100,000 entities; each frame a parallel ECS system rewrites every local transform, then the hierarchy updates. Release, 13 threads: **avg 0.67–0.72 ms, worst 1.1–1.6 ms** over 200 frames (3 runs). |
+| Determinism: same inputs → same transforms over 1000 frames | **Pass**: 5,000 entities, 1000 frames, run with **1 worker and with 7 workers**: identical xxh64 of all world transforms (`4092450415404557545`) in every run. |
+| Tests | 24 scene test cases (ECS, commands, non-trivial components, hierarchy incl. parallel == serial bit-for-bit, scheduler staging and ordering, triple buffer under a 200k-frame concurrent stress, clock). All pass in debug, release and ASan. |
+
+### Finding: leave hardware threads free
+With the job system on all 16 hardware threads, frames had p99 5.7 ms / max 30 ms spikes (OS preemption); with 12 threads the median was unchanged and the max was 1.0 ms. `JobSystem::default_extra_workers()` now leaves 4 threads free on 8+ thread machines (OS, render, I/O, audio). The probe is kept as a skipped test (`--no-skip` to run).
+
+## M3: Assets, cooker and streaming (in progress)
+
+Started 2026-11-28; everything that needs no downloads and no GPU rendering is done.
+
+- **`kiln::asset`** (headless-safe): `AssetId` (normalised-path FNV-1a), common 48-byte header with xxh64 content hash and format versions, cooked **mesh** (unorm16 positions in AABB, octahedral normal/tangent, half UVs, 4-joint skin normalised to 255, sparse snorm16 morph deltas, 16/32-bit indices, submeshes), **skeleton**, **anim clip** (uniformly sampled), **texture** (KTX2 + Basis: ETC1S colour, UASTC normal/data, full mip chain), **asset index**. Zero-copy readers validate bounds, references and the hash.
+- **`tools/cooker`**: OBJ importer (MakeHuman base-mesh format, UV-seam-aware), MakeHuman `.target` importer (files or whole directories), glTF mesh importer, PNG/JPG importer; JSON manifest; `.cookdb.json` dependency tracking (size+mtime, then xxh64: touching without changing = no re-cook; settings and cooker-version hashing; damaged outputs rebuilt); `index.kidx`. CLI: `cooker --manifest --source --out [--force] [--verbose]`.
+- **Streaming** (`AssetManager`): de-duplicated, ref-counted requests; ≤ N reads in flight, highest priority first with upgrades; per-type loader hooks run inside a per-frame time budget; hot reload by polling cooked file times.
+- Evidence so far: 36 asset test cases. Cooker on generated MakeHuman-style sources (OBJ grid + **50 `.target` files** + PNG + glTF): first run cooks 3, **second run cooks 0 (no-op)**, touch-only cooks 0, one changed target re-cooks only that mesh. Streaming 40 assets with 0.6 ms loader cost at a 2 ms budget: spread over 13 frames, worst update 2.5 ms (budget + one item). Hot reload re-runs the hook with the new bytes.
+- Remaining done-when items are in **Needs you**.
 
 ## M2: Vulkan RHI and the first triangle → mesh (in progress)
 

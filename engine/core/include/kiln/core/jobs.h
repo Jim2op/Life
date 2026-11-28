@@ -66,7 +66,8 @@ class JobSystem {
   // Index of the calling thread in this process's job system, or kNotAWorker.
   static uint32_t this_worker();
 
-  // Default number of extra workers: hardware threads minus one (at least 1).
+  // Default number of extra workers: leaves 4 hardware threads free on machines with 8 or more
+  // (OS, render thread, I/O, audio), 2 on smaller machines, and always at least 1.
   static uint32_t default_extra_workers();
 
  private:
