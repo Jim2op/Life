@@ -47,3 +47,13 @@ if(NOT KILN_HEADLESS)
   add_test(NAME kiln_rhi_tests COMMAND kiln_rhi_tests)
   set_tests_properties(kiln_rhi_tests PROPERTIES LABELS gpu)
 endif()
+
+# Asset formats + cooker library (desktop tools).
+if(NOT KILN_HEADLESS)
+  find_package(Ktx CONFIG REQUIRED)
+  add_executable(kiln_asset_tests main.cpp asset/test_formats.cpp)
+  target_link_libraries(kiln_asset_tests PRIVATE kiln::asset kiln::cook KTX::ktx doctest::doctest)
+  target_compile_options(kiln_asset_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 /WX /utf-8 /EHsc>)
+  target_compile_definitions(kiln_asset_tests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS NOMINMAX)
+  add_test(NAME kiln_asset_tests COMMAND kiln_asset_tests)
+endif()
