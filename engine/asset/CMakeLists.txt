@@ -3,5 +3,6 @@
 kiln_add_module(asset
   SOURCES
     src/asset.cpp
+    src/manager.cpp
   PUBLIC_DEPS kiln::core kiln::math
 )

@@ -51,7 +51,7 @@ endif()
 # Asset formats + cooker library (desktop tools).
 if(NOT KILN_HEADLESS)
   find_package(Ktx CONFIG REQUIRED)
-  add_executable(kiln_asset_tests main.cpp asset/test_formats.cpp asset/test_cooker.cpp)
+  add_executable(kiln_asset_tests main.cpp asset/test_formats.cpp asset/test_cooker.cpp asset/test_stream.cpp)
   target_link_libraries(kiln_asset_tests PRIVATE kiln::asset kiln::cook KTX::ktx doctest::doctest)
   find_package(Stb REQUIRED)
   target_include_directories(kiln_asset_tests PRIVATE ${Stb_INCLUDE_DIR})

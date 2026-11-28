@@ -56,6 +56,8 @@ FileError write_file(const char* path, const void* data, size_t size);
 
 bool file_exists(const char* path);
 int64_t file_size(const char* path);  // -1 if missing
+// Last-write time in platform ticks (only meaningful compared with itself); -1 if missing.
+int64_t file_write_time(const char* path);
 
 // A caller-owned read request. Keep it alive until is_done(); it may be reused afterwards.
 class AsyncReadRequest {

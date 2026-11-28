@@ -12,6 +12,8 @@
 
 #if defined(_WIN32)
 #include <windows.h>
+#else
+#include <sys/stat.h>
 #endif
 
 namespace kiln::core {
@@ -136,6 +138,13 @@ int64_t file_size(const char* path) {
   return (static_cast<int64_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
 }
 
+int64_t file_write_time(const char* path) {
+  wchar_t wpath[kMaxWidePath];
+  WIN32_FILE_ATTRIBUTE_DATA info;
+  if (!widen(path, wpath) || !GetFileAttributesExW(wpath, GetFileExInfoStandard, &info)) return -1;
+  return (static_cast<int64_t>(info.ftLastWriteTime.dwHighDateTime) << 32) | info.ftLastWriteTime.dwLowDateTime;
+}
+
 #else  // POSIX fallback (headless Linux server)
 
 FileError read_file(const char* path, Allocator& allocator, Blob& out) {
@@ -183,6 +192,12 @@ bool file_exists(const char* path) {
   std::FILE* f = std::fopen(path, "rb");
   if (f != nullptr) std::fclose(f);
   return f != nullptr;
+}
+
+int64_t file_write_time(const char* path) {
+  struct stat st;
+  if (::stat(path, &st) != 0) return -1;
+  return static_cast<int64_t>(st.st_mtime);
 }
 
 int64_t file_size(const char* path) {
