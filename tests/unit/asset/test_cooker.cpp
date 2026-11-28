@@ -16,6 +16,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <thread>
@@ -278,5 +279,64 @@ TEST_CASE("target importer: indices beyond the base mesh are an error") {
   REQUIRE(cook::import_obj((ws.src / "mh" / "base.obj").string(), 1.0f, mesh, source_vertex, err));
   { std::ofstream f(ws.src / "bad.target"); f << "99999 0 0 0\n"; }
   CHECK_FALSE(cook::import_target((ws.src / "bad.target").string(), "bad", 1.0f, source_vertex, mesh, err));
-  CHECK(err.find("not in base mesh") != std::string::npos);
+  CHECK(err.find("none of its vertices are in the base mesh") != std::string::npos);
+}
+
+namespace {
+// gzip of "# test\n0 0.1 0 0\n2 0 0.2 0\n" (Python gzip, mtime 0).
+const unsigned char kGzTarget[] = {0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x53, 0x56, 0x28, 0x49,
+                                   0x2d, 0x2e, 0xe1, 0x32, 0x50, 0x30, 0xd0, 0x33, 0x54, 0x00, 0x92, 0x5c, 0x46, 0x20,
+                                   0x52, 0x0f, 0x48, 0x72, 0x01, 0x00, 0x00, 0xb9, 0xec, 0x7e, 0x1b, 0x00, 0x00, 0x00};
+}  // namespace
+
+TEST_CASE("gunzip: decodes a gzip stream and rejects corruption") {
+  std::string out, err;
+  REQUIRE(cook::gunzip(kGzTarget, sizeof(kGzTarget), out, err));
+  CHECK(out == "# test\n0 0.1 0 0\n2 0 0.2 0\n");
+  unsigned char bad[sizeof(kGzTarget)];
+  std::memcpy(bad, kGzTarget, sizeof(bad));
+  bad[sizeof(bad) - 6] ^= 0x55;  // CRC
+  CHECK_FALSE(cook::gunzip(bad, sizeof(bad), out, err));
+  CHECK_FALSE(cook::gunzip(kGzTarget, 5, out, err));
+  CHECK(cook::crc32(reinterpret_cast<const unsigned char*>("123456789"), 9) == 0xCBF43926u);  // standard check value
+}
+
+TEST_CASE("target importer: .target.gz files work, and targets_dir picks them up") {
+  Workspace ws;
+  cook::SourceMesh mesh;
+  std::vector<uint32_t> source_vertex;
+  std::string err;
+  REQUIRE(cook::import_obj((ws.src / "mh" / "base.obj").string(), 1.0f, mesh, source_vertex, err));
+  { std::ofstream f(ws.src / "mh" / "targets" / "face" / "zipped.target.gz", std::ios::binary); f.write(reinterpret_cast<const char*>(kGzTarget), sizeof(kGzTarget)); }
+  REQUIRE(cook::import_target((ws.src / "mh" / "targets" / "face" / "zipped.target.gz").string(), "zipped", 1.0f, source_vertex, mesh, err));
+  CHECK(mesh.morphs.back().deltas.size() >= 2);
+  // The whole-directory cook now has 51 morphs, one named "face.zipped".
+  ws.write_manifest(1.0);
+  REQUIRE(ws.cook().failed == 0);
+  const std::vector<uint8_t> bytes = ws.read("characters/base.kmesh");
+  asset::MeshView view;
+  REQUIRE(view.open(bytes.data(), bytes.size()));
+  CHECK(view.morphs().count == 51);
+  CHECK(view.find_morph(core::StringId{"face.zipped"}.value()) >= 0);
+}
+
+TEST_CASE("obj importer: groups keep only the named groups' faces") {
+  Workspace ws;
+  {
+    std::ofstream f(ws.src / "groups.obj");
+    f << "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 5 5 5\nv 6 5 5\nv 5 6 5\n"
+         "g body\nf 1 2 3\ng helper-tights\nf 4 5 6\n";
+  }
+  cook::SourceMesh all, body;
+  std::vector<uint32_t> sv_all, sv_body;
+  std::string err;
+  REQUIRE(cook::import_obj((ws.src / "groups.obj").string(), 1.0f, all, sv_all, err));
+  REQUIRE(cook::import_obj((ws.src / "groups.obj").string(), 1.0f, body, sv_body, err, {"body"}));
+  CHECK(all.indices.size() == 6);
+  CHECK(body.indices.size() == 3);
+  CHECK(body.positions.size() == 3);
+  // A target touching both groups keeps only the body part.
+  { std::ofstream f(ws.src / "both.target"); f << "0 0.1 0 0\n4 0.1 0 0\n"; }
+  REQUIRE(cook::import_target((ws.src / "both.target").string(), "both", 1.0f, sv_body, body, err));
+  CHECK(body.morphs[0].deltas.size() == 1);
 }

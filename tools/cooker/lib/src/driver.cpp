@@ -142,6 +142,7 @@ struct Entry {
   std::string type, source, output, kind;
   float scale = 1.0f;
   std::vector<std::string> targets;  // relative paths, sorted
+  std::vector<std::string> groups;   // OBJ groups to keep (empty = all)
   uint64_t settings = 0;
 };
 
@@ -172,10 +173,14 @@ bool parse_manifest(const CookOptions& o, std::vector<Entry>& entries, std::stri
     size_t i2, m2;
     yyjson_val* t;
     yyjson_arr_foreach(yyjson_obj_get(a, "targets"), i2, m2, t) e.targets.push_back(yyjson_get_str(t));
+    yyjson_arr_foreach(yyjson_obj_get(a, "groups"), i2, m2, t) e.groups.push_back(yyjson_get_str(t));
     if (const char* dir = yyjson_get_str(yyjson_obj_get(a, "targets_dir"))) {
       std::error_code ec;
       for (const auto& f : fs::recursive_directory_iterator(fs::path(o.source_root) / dir, ec)) {
-        if (f.is_regular_file() && f.path().extension() == ".target") e.targets.push_back(rel(f.path(), o.source_root));
+        const std::string name = f.path().filename().string();
+        const bool target = name.size() > 7 && (name.compare(name.size() - 7, 7, ".target") == 0 ||
+                                                (name.size() > 10 && name.compare(name.size() - 10, 10, ".target.gz") == 0));
+        if (f.is_regular_file() && target) e.targets.push_back(rel(f.path(), o.source_root));
       }
     }
     std::sort(e.targets.begin(), e.targets.end());
@@ -192,7 +197,9 @@ bool parse_manifest(const CookOptions& o, std::vector<Entry>& entries, std::stri
 }
 
 std::string morph_name(const std::string& target_rel) {
-  std::string n = fs::path(target_rel).replace_extension("").generic_string();
+  fs::path p(target_rel);
+  if (p.extension() == ".gz") p.replace_extension("");  // name.target.gz -> name.target
+  std::string n = p.replace_extension("").generic_string();
   const size_t cut = n.find("targets/");
   if (cut != std::string::npos) n = n.substr(cut + 8);
   std::replace(n.begin(), n.end(), '/', '.');
@@ -206,7 +213,7 @@ bool cook_entry(const CookOptions& o, const Entry& e, uint64_t source_hash, Byte
     const std::string ext = fs::path(e.source).extension().string();
     if (ext == ".obj") {
       std::vector<uint32_t> source_vertex;
-      if (!import_obj(src, e.scale, mesh, source_vertex, error)) return false;
+      if (!import_obj(src, e.scale, mesh, source_vertex, error, e.groups)) return false;
       for (const std::string& t : e.targets) {
         if (!import_target((fs::path(o.source_root) / t).string(), morph_name(t), e.scale, source_vertex, mesh, error))
           return false;

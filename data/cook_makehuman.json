@@ -1,0 +1,8 @@
+{"assets":[
+  {"type":"mesh","source":"makehuman/mpfb2_data/3dobjs/base.obj","output":"characters/mh_base.kmesh",
+   "scale":0.1,"groups":["body"],"targets_dir":"makehuman/mpfb2_data/targets/macrodetails"},
+  {"type":"texture","source":"makehuman/system_assets/skins/young_caucasian_male/young_lightskinned_male_diffuse.png",
+   "output":"textures/skin_young_light_male.ktex","kind":"color"},
+  {"type":"texture","source":"makehuman/system_assets/skins/young_african_female/young_darkskinned_female_diffuse.png",
+   "output":"textures/skin_young_dark_female.ktex","kind":"color"}
+]}

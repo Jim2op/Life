@@ -94,6 +94,7 @@ struct RequiredFeatures {
     const VkPhysicalDeviceVulkan13Features keep13 = f13;
     const VkPhysicalDeviceVulkan12Features keep12 = f12;
     const VkBool32 keep_aniso = base.features.samplerAnisotropy;
+    const VkBool32 keep_bc = base.features.textureCompressionBC;
     f13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
     f12 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
     base = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
@@ -103,6 +104,7 @@ struct RequiredFeatures {
     f13.synchronization2 = VK_TRUE;
     f13.maintenance4 = keep13.maintenance4;
     base.features.samplerAnisotropy = keep_aniso;
+    base.features.textureCompressionBC = keep_bc;  // desktop GPUs (Windows and Linux); RGBA fallback otherwise
     base.features.shaderInt64 = VK_TRUE;  // 64-bit buffer device addresses in shaders
     f12.descriptorIndexing = VK_TRUE;
     f12.runtimeDescriptorArray = VK_TRUE;
@@ -304,6 +306,7 @@ bool Device::pick_physical_device() {
 bool Device::create_device() {
   RequiredFeatures features;
   features.query(physical_);
+  caps_.texture_bc = features.base.features.textureCompressionBC == VK_TRUE;
   features.set_enabled();
 
   const float priority = 1.0f;

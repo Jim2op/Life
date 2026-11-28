@@ -1,7 +1,12 @@
-# kiln::render: frame graph, passes, materials. CLIENT_ONLY.
+# kiln::render: frame graph, passes, materials, GPU asset streaming. CLIENT_ONLY.
+if(NOT KILN_HEADLESS)
+  find_package(Ktx CONFIG REQUIRED)  # KTX2 + Basis transcoding (approved in sub-plan 01 §1)
+endif()
 kiln_add_module(render CLIENT_ONLY
   SOURCES
     src/frame_graph.cpp
     src/camera.cpp
-  PUBLIC_DEPS kiln::core kiln::rhi kiln::math
+    src/gpu_assets.cpp
+  PUBLIC_DEPS kiln::core kiln::rhi kiln::math kiln::asset
+  DEPS KTX::ktx
 )

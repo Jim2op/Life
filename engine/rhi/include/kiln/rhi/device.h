@@ -33,6 +33,7 @@ struct DeviceCaps {
   uint32_t api_version = 0;
   char device_name[256] = {};
   bool discrete_gpu = false;
+  bool texture_bc = false;  // BC1-7 block compression (cooked textures transcode to BC7)
 };
 
 // Owns the Vulkan instance, debug messenger, surface, physical/logical device, the single

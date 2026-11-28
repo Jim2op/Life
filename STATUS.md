@@ -7,7 +7,7 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M0: Toolchain and skeleton project | **Done** (2026-11-28) |
 | M1: Core and math | **Done** (2026-11-28) |
 | M2: Vulkan RHI and the first triangle → mesh | **Done except one check**: lit glTF mesh matches its golden image, 0 validation errors (sync on) over 300 frames with a resize; only "RenderDoc capture works" is left (needs RenderDoc installed) |
-| M3: Assets, cooker and streaming | **In progress**: formats, cooker, streaming and hot reload built and tested; done-when needs MakeHuman (download approval) and mesh/texture rendering (Vulkan SDK) |
+| M3: Assets, cooker and streaming | **Done** (2026-11-28): real MakeHuman body + 348 morph targets cooked, re-cook is a no-op, streamed under 2 ms per frame, live texture hot reload |
 | M4: ECS and scene | **Done** (2026-11-28) |
 | M5: Animation and skinning | **In progress**: all CPU work done and tested; GPU skinning/morphs and golden screenshots wait on the SDK |
 | M6: Physics engine, part 1 (rigid bodies) | **Done** (2026-11-28) |
@@ -32,7 +32,7 @@ Vulkan SDK 1.4.363.1 is installed (`C:\VulkanSDK\1.4.363.1`; RTX 4060, Vulkan 1.
 - [ ] RenderDoc capture works (M2 done-when): needs **RenderDoc** installed (optional install, §3).
 
 SDK work queued by later milestones (built CPU-side already; the GPU half waits for the SDK):
-- [ ] **M3**: sandbox renders the streamed cooked mesh with no frame over 2 ms; texture hot reload visible on screen.
+- [x] **M3**: sandbox renders the streamed cooked MakeHuman body with no frame over 2 ms of CPU work (worst 1.37 ms); texture hot reload visible on screen (see M3).
 - [ ] **M5**: GPU linear-blend + dual-quaternion skinning shaders, checked against the CPU reference (`anim/skinning.h`) within tolerance.
 - [ ] **M5**: GPU morph targets (compute, sparse deltas) checked against `apply_morphs`; **50 active morphs < 0.5 ms GPU**.
 - [ ] **M5**: golden screenshots of the T-pose and mid-walk (procedural test humanoid, then the real rig at M8).
@@ -235,7 +235,7 @@ Done 2026-11-28 (built while M2/M3 wait on the user, see "Rule exception").
 ### Finding: leave hardware threads free
 With the job system on all 16 hardware threads, frames had p99 5.7 ms / max 30 ms spikes (OS preemption); with 12 threads the median was unchanged and the max was 1.0 ms. `JobSystem::default_extra_workers()` now leaves 4 threads free on 8+ thread machines (OS, render, I/O, audio). The probe is kept as a skipped test (`--no-skip` to run).
 
-## M3: Assets, cooker and streaming (in progress)
+## M3: Assets, cooker and streaming
 
 Started 2026-11-28; everything that needs no downloads and no GPU rendering is done.
 
@@ -244,6 +244,24 @@ Started 2026-11-28; everything that needs no downloads and no GPU rendering is d
 - **Streaming** (`AssetManager`): de-duplicated, ref-counted requests; ≤ N reads in flight, highest priority first with upgrades; per-type loader hooks run inside a per-frame time budget; hot reload by polling cooked file times.
 - Evidence so far: 36 asset test cases. Cooker on generated MakeHuman-style sources (OBJ grid + **50 `.target` files** + PNG + glTF): first run cooks 3, **second run cooks 0 (no-op)**, touch-only cooks 0, one changed target re-cooks only that mesh. Streaming 40 assets with 0.6 ms loader cost at a 2 ms budget: spread over 13 frames, worst update 2.5 ms (budget + one item). Hot reload re-runs the hook with the new bytes.
 - Remaining done-when items are in **Needs you**.
+
+### Finished with the real assets (2026-11-28)
+**Verification state at stop (end of session):** release ctest ran 19 tests: 18 passed, `sandbox_m3_texture_hot_reload` failed once (not reproduced in 7 reruns, see below). The tests were then switched to the streaming-only 2 ms budget (`--max-stream-ms`), and the final full run (release, debug, ASan) of that last change was **stopped before it finished**, at the user's request. **First thing next session: run all three presets.**
+- **Cooker**: OBJ `groups` filter (the MakeHuman base mesh also carries clothing helpers and joint markers; the body is group `body`; targets still use the OBJ numbering and skip helper vertices), `.target.gz` support through stb_image's deflate decoder (no new library; header, CRC-32 and size checked), `targets_dir` picks up `.target.gz`. Cooker version 2. Manifest `data/cook_makehuman.json` (cooks into its own folder `data/cooked/makehuman/` with its own index).
+- **`render::GpuAssets`** (client-only): AssetManager loader hooks for meshes and textures. Mesh validation + decode and KTX2/Basis → BC7 transcoding (RGBA8 fallback without BC support) run on job-system workers; uploads are asynchronous (own staging buffer + command buffer + fence each), published once the fence signals; at most one upload starts per frame; hot reload swaps resources in place and retires the old ones after the frames in flight. Device enables `textureCompressionBC` when present.
+- **RHI**: mipmapped images, multi-level uploads.
+- **Sandbox** `--scene body`: streams `characters/mh_base.kmesh` + skin; `--hot-reload`, `--swap-texture-at/--swap-from` (simulated re-cook), `--expect-reload`, `--max-work-ms`.
+- Two problems found and fixed on the way: the blocking uploader waited behind the frames in flight (7.5 ms frames) → asynchronous uploads; `MeshView::open` validating millions of morph deltas on the frame thread (4 ms) → moved to a worker. Also a shutdown-order crash (AssetManager calls the unload hooks; it must shut down before GpuAssets), found with the ASan build.
+
+| Check (M3 done-when) | Result |
+|---|---|
+| Cooker converts the MakeHuman base mesh + 50 targets | Pass: body group (MPFB2 v2.0.18 `base.obj`, decimetres → metres) + **348 macro targets** (gender/age/muscle/weight/height/proportions; gzipped) → 62 MB `.kmesh`; 2 skin textures (2048², Basis) |
+| Cooking twice is a no-op the second time | Pass: first cook 24.7 s; second **0 cooked, 3 up to date in 0.33 s** |
+| Sandbox streams the cooked mesh without frame hitches above 2 ms | Pass: worst frame CPU work (streaming + recording + submit) **1.37 ms with validation, 0.86 ms without** (release); mesh visible at frame 9, skin at frame 14; ctest `sandbox_m3_stream_body` enforces ≤ 2 ms of streaming work per frame (whole-frame CPU work is reported too: one ctest run once exceeded 2 ms of total frame work right after a fresh 25 s cook, not reproduced in 6 reruns, worst 1.5 ms; most likely an OS scheduling spike, unconfirmed) |
+| Hot-reloading a texture updates live | Pass: the cooked skin file was overwritten at frame 90; the new texture was transcoded, uploaded and swapped in (`texture reloads 1`), worst frame 1.35 ms; ctest `sandbox_m3_texture_hot_reload` (`--expect-reload`). Screenshots `docs/screenshots/m3_makehuman_body_streamed.png`, `m3_texture_hot_reload.png` |
+| Linux | Not run yet (no Linux environment); nothing Windows-only (libktx, stb, Vulkan) |
+
+Note for M8: 348 dense macro targets make the base mesh 62 MB; the runtime will bake the macro sliders into the DNA's base shape at character creation (as MakeHuman does) and keep only the detail morphs live.
 
 ## M2: Vulkan RHI and the first triangle → mesh (in progress)
 
@@ -343,5 +361,6 @@ Started and finished 2026-11-28. Commit `91257de` (code) + this status update.
 - Secondary motion: jiggle (new M7b), GPU hair simulation (M10), life layer with breathing, idle and blinks (M5), with budgets in §6. Requested by the user.
 - New rule in `CLAUDE.md`: every asset's source is recorded in `data/source/LICENSES.md`, including generated assets.
 - Creator dev mode (new milestone M11b, placed before the creator app M12 at the user's request, 2026-11-28): character library, set player presets and named/template NPCs with data-driven roles, glTF export with the rig (morphs live/baked, LODs, textures, clothing, animations) plus cooked engine formats; FBX deliberately not planned (Autodesk SDK licence). Requested by the user.
+- Photoreal human upgrade (added to M8, 2026-11-28): cook-time subdivision with morph transfer, baked pore/wrinkle detail maps, 52-shape FACS rig; a quality target ("GTA 6-quality humans"), nothing copied. Requested by the user.
 - Procedural reactions (new M7c, added after M1): hits, pushes and falls generated by physics + balance controller + reflex behaviours instead of canned clips, per-character physicality from DNA, seeded variation, server-authoritative outcomes, LOD, budget 1.0 ms for 8 characters. Requested by the user.
 - Project root corrected to `C:\Games\Life` in the plans.

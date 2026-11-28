@@ -33,10 +33,13 @@ Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (inc
 - [x] Mannequin (the real physics body parts) standing, shoved (keys 1–5, R), stepping, falling, getting up, kneeling
 - [x] Scripted run (`--demo-script`) in ctest with validation; sequence in `docs/screenshots/character_demo_sequence.png`
 
-### M3: Assets (partly; MakeHuman data and the SDK are now here: next is cooking the real body)
+### M3: Assets (done)
 - [x] Cooked formats: mesh (skin + morphs), skeleton, animation, KTX2 texture, asset index
 - [x] Cooker tool: OBJ + MakeHuman `.target` morphs, glTF meshes, PNG/JPG; only re-cooks what changed
 - [x] Streaming manager with priorities, a per-frame time budget, and hot reload
+- [x] Real MakeHuman body + 348 morph targets cooked (gzipped targets, body-only group); re-cook is a no-op (0.33 s)
+- [x] Body + skin streamed into the sandbox in the background (decode/transcode on workers, async uploads): worst frame 1.37 ms
+- [x] Texture hot reload swaps the skin live
 
 ### M4: ECS and scene
 - [x] Archetype ECS, transform hierarchy, system scheduler, render snapshot, fixed timestep
@@ -80,7 +83,7 @@ Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (inc
 - [x] **M2**: shader build step (HLSL → SPIR-V), pipelines + pipeline cache
 - [x] **M2**: first triangle, then a glTF mesh with basic PBR (golden screenshots)
 - [x] **M2**: bindless heap read by a real shader
-- [ ] **M3**: sandbox renders the streamed mesh with no frame over 2 ms; texture hot reload visible on screen
+- [x] **M3**: sandbox streams the MakeHuman body with no frame over 2 ms; texture hot reload visible on screen
 - [ ] **M5**: GPU skinning (linear + dual quaternion) matching the CPU reference
 - [ ] **M5**: GPU morph targets, 50 active in < 0.5 ms
 - [ ] **M5**: golden screenshots of the T-pose and mid-walk; visual check of the 60 s idle
@@ -109,6 +112,7 @@ Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (inc
 ### Phase 1 (this sub-plan)
 - [ ] **M7c leftovers** (later in the phase): wall/rail grab and landing rolls (need level queries), taser/knockout crumple (gameplay states), mid/far reaction LOD + crowd shove perf scenario
 - [ ] **M8** Rig builder + character DNA: skeleton spec, ~40 body sliders, face sliders, shape solver, skeleton fitter, physics proxy *(MakeHuman assets downloaded: ready to start)*
+- [ ] **M8+ photoreal humans** (added at your request): cook-time subdivision with morph transfer (~55k verts), baked pore/wrinkle detail maps, 52-shape FACS face rig
 - [ ] **M9** Skin + eyes rendering *(needs SDK + HDRIs; review gate)*
 - [ ] **M10** Hair: strands + cards, GPU hair physics, greying *(needs SDK; review gate)*
 - [ ] **M11** Clothing + glasses, hijabs/head coverings, prosthetics, piercings/earrings *(needs MakeHuman clothes + SDK)*

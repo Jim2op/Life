@@ -225,6 +225,30 @@ TEST_CASE("texture: cooks to a valid KTX2 with a full mip chain") {
   }
 }
 
+TEST_CASE("texture: cooked KTX2/Basis transcodes to BC7 and RGBA8 with every mip") {
+  cook::SourceImage img;
+  img.width = 64;
+  img.height = 32;
+  img.rgba.resize(64 * 32 * 4);
+  for (size_t i = 0; i < 64 * 32; ++i) img.rgba[i * 4] = static_cast<uint8_t>(i), img.rgba[i * 4 + 3] = 255;
+  for (asset::TextureKind kind : {asset::TextureKind::Color, asset::TextureKind::Normal}) {
+    cook::Bytes bytes;
+    std::string err;
+    REQUIRE_MESSAGE(cook::cook_texture(img, kind, 0, bytes, err), err);
+    asset::TextureView tv;
+    REQUIRE(tv.open(bytes.data(), bytes.size()));
+    for (ktx_transcode_fmt_e fmt : {KTX_TTF_BC7_RGBA, KTX_TTF_RGBA32}) {
+      ktxTexture2* tex = nullptr;
+      REQUIRE(ktxTexture2_CreateFromMemory(tv.ktx2().data, tv.ktx2().count, KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &tex) == KTX_SUCCESS);
+      REQUIRE(ktxTexture2_TranscodeBasis(tex, fmt, 0) == KTX_SUCCESS);
+      CHECK(tex->numLevels == 7);
+      const size_t expect0 = fmt == KTX_TTF_BC7_RGBA ? (64 / 4) * (32 / 4) * 16 : 64 * 32 * 4;
+      CHECK(ktxTexture_GetImageSize(ktxTexture(tex), 0) == expect0);
+      ktxTexture_Destroy(ktxTexture(tex));
+    }
+  }
+}
+
 TEST_CASE("index: binary search over cooked entries") {
   std::vector<cook::IndexItem> items;
   for (int i = 0; i < 100; ++i) items.push_back({"meshes/m" + std::to_string(i) + ".kmesh", asset::AssetType::Mesh, 100u + i, 0});

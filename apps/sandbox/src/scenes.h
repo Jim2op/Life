@@ -6,10 +6,12 @@
 //   pbr        metal/rough sphere grid, a textured ground plane through the bindless heap, and the
 //              cooked test mesh if one was given with --mesh (M2 "mesh with basic PBR")
 //   character  the active-ragdoll character demo (character_demo.h)
+//   body       the cooked MakeHuman body + skin, streamed through AssetManager/GpuAssets (M3)
 
 #include "character_demo.h"
 
 #include <kiln/render/camera.h>
+#include <kiln/render/gpu_assets.h>
 #include <kiln/rhi/bindless.h>
 #include <kiln/rhi/buffer.h>
 #include <kiln/rhi/image.h>
@@ -19,7 +21,7 @@
 
 namespace kiln::sandbox {
 
-enum class SceneKind { Clear, Triangle, Pbr, Character };
+enum class SceneKind { Clear, Triangle, Pbr, Character, Body };
 bool parse_scene(std::string_view name, SceneKind& out);
 
 struct SceneInit {
@@ -31,6 +33,8 @@ struct SceneInit {
   const char* shader_dir = nullptr;
   const char* mesh_path = nullptr;  // optional cooked .kmesh for the pbr scene
   CharacterDemo* character = nullptr;  // required for SceneKind::Character
+  render::GpuAssets* gpu = nullptr;    // required for SceneKind::Body
+  asset::AssetId body_mesh, body_texture;
 };
 
 class Scene {
@@ -41,7 +45,7 @@ class Scene {
   bool init(const SceneInit& init, SceneKind kind);
   void shutdown();
   SceneKind kind() const { return kind_; }
-  bool needs_depth() const { return kind_ == SceneKind::Pbr || kind_ == SceneKind::Character; }
+  bool needs_depth() const { return kind_ == SceneKind::Pbr || kind_ == SceneKind::Character || kind_ == SceneKind::Body; }
   // Writes this frame's moving instances (the character's body parts) into slot `slot`.
   void update(uint32_t slot);
   // Records the scene's draws inside an already begun rendering scope.
@@ -60,6 +64,8 @@ class Scene {
   rhi::Device* device_ = nullptr;
   rhi::BindlessHeap* bindless_ = nullptr;
   CharacterDemo* character_ = nullptr;
+  render::GpuAssets* gpu_ = nullptr;
+  asset::AssetId body_mesh_, body_texture_;
   const char* shader_dir_ = ".";
   SceneKind kind_ = SceneKind::Clear;
   VkPipeline pipeline_ = VK_NULL_HANDLE;

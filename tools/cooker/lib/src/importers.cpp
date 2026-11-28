@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <sstream>
 #include <tuple>
@@ -25,8 +26,57 @@ namespace kiln::cook {
 
 using namespace kiln::math;
 
+uint32_t crc32(const unsigned char* data, size_t size, uint32_t crc) {
+  static uint32_t table[256];
+  static bool ready = false;
+  if (!ready) {
+    for (uint32_t i = 0; i < 256; ++i) {
+      uint32_t c = i;
+      for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+      table[i] = c;
+    }
+    ready = true;
+  }
+  crc = ~crc;
+  for (size_t i = 0; i < size; ++i) crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
+  return ~crc;
+}
+
+bool gunzip(const unsigned char* d, size_t n, std::string& out, std::string& error) {
+  if (n < 18 || d[0] != 0x1F || d[1] != 0x8B || d[2] != 8) {
+    error = "not a gzip stream";
+    return false;
+  }
+  const unsigned char flags = d[3];
+  size_t at = 10;
+  if (flags & 4) {  // FEXTRA
+    if (at + 2 > n) return error = "truncated gzip header", false;
+    at += 2 + (static_cast<size_t>(d[at]) | (static_cast<size_t>(d[at + 1]) << 8));
+  }
+  for (const unsigned bit : {8u, 16u}) {  // FNAME, FCOMMENT: zero-terminated
+    if (!(flags & bit)) continue;
+    while (at < n && d[at] != 0) ++at;
+    ++at;
+  }
+  if (flags & 2) at += 2;  // FHCRC
+  if (at + 8 > n) return error = "truncated gzip stream", false;
+  int len = 0;
+  char* raw = stbi_zlib_decode_noheader_malloc(reinterpret_cast<const char*>(d + at), static_cast<int>(n - at - 8), &len);
+  if (raw == nullptr) return error = "corrupt deflate data", false;
+  out.assign(raw, static_cast<size_t>(len));
+  STBI_FREE(raw);
+  const unsigned char* t = d + n - 8;
+  const uint32_t want_crc = t[0] | (t[1] << 8) | (t[2] << 16) | (static_cast<uint32_t>(t[3]) << 24);
+  const uint32_t want_size = t[4] | (t[5] << 8) | (t[6] << 16) | (static_cast<uint32_t>(t[7]) << 24);
+  if (static_cast<uint32_t>(out.size()) != want_size || crc32(reinterpret_cast<const unsigned char*>(out.data()), out.size()) != want_crc) {
+    error = "gzip checksum mismatch";
+    return false;
+  }
+  return true;
+}
+
 bool import_obj(const std::string& path, float scale, SourceMesh& mesh, std::vector<uint32_t>& source_vertex,
-                std::string& error) {
+                std::string& error, const std::vector<std::string>& groups) {
   std::ifstream in(path);
   if (!in) {
     error = "cannot open " + path;
@@ -39,6 +89,7 @@ bool import_obj(const std::string& path, float scale, SourceMesh& mesh, std::vec
   source_vertex.clear();
   std::string line, material = "default";
   bool any_normals = false;
+  bool keep_faces = groups.empty();
 
   auto start_submesh = [&](const std::string& name) {
     const uint32_t at = static_cast<uint32_t>(mesh.indices.size());
@@ -69,10 +120,15 @@ bool import_obj(const std::string& path, float scale, SourceMesh& mesh, std::vec
       Vec3 n;
       ss >> n.x >> n.y >> n.z;
       vn.push_back(n);
+    } else if (tag == "g") {
+      std::string g;
+      ss >> g;
+      keep_faces = groups.empty();
+      for (const std::string& want : groups) keep_faces = keep_faces || want == g;
     } else if (tag == "usemtl") {
       ss >> material;
       start_submesh(material);
-    } else if (tag == "f") {
+    } else if (tag == "f" && keep_faces) {
       std::vector<uint32_t> face;
       std::string corner;
       while (ss >> corner) {
@@ -122,11 +178,21 @@ bool import_obj(const std::string& path, float scale, SourceMesh& mesh, std::vec
 
 bool import_target(const std::string& path, const std::string& name, float scale,
                    const std::vector<uint32_t>& source_vertex, SourceMesh& mesh, std::string& error) {
-  std::ifstream in(path);
-  if (!in) {
+  std::ifstream file(path, std::ios::binary);
+  if (!file) {
     error = "cannot open " + path;
     return false;
   }
+  std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+  if (path.size() > 3 && path.compare(path.size() - 3, 3, ".gz") == 0) {
+    std::string plain;
+    if (!gunzip(reinterpret_cast<const unsigned char*>(text.data()), text.size(), plain, error)) {
+      error = path + ": " + error;
+      return false;
+    }
+    text.swap(plain);
+  }
+  std::istringstream in(text);
   // Source position index -> cooked vertices (one OBJ position can become several vertices at UV seams).
   uint32_t max_source = 0;
   for (uint32_t s : source_vertex) max_source = s > max_source ? s : max_source;
@@ -135,6 +201,7 @@ bool import_target(const std::string& path, const std::string& name, float scale
 
   SourceMorph morph;
   morph.name = name;
+  uint32_t used = 0, skipped = 0;
   std::string line;
   int line_no = 0;
   while (std::getline(in, line)) {
@@ -145,10 +212,17 @@ bool import_target(const std::string& path, const std::string& name, float scale
     Vec3 d;
     if (!(ss >> index >> d.x >> d.y >> d.z)) continue;
     if (index > max_source) {
-      error = path + ":" + std::to_string(line_no) + ": vertex " + std::to_string(index) + " not in base mesh";
-      return false;
+      // Not referenced by the cooked faces: either helper geometry dropped by `groups` (fine) or a
+      // target made for another base mesh. The second case is caught by the morph-count check below.
+      ++skipped;
+      continue;
     }
     for (uint32_t c : cooked_of[index]) morph.deltas.push_back({c, d * scale, Vec3{0, 0, 0}});
+    ++used;
+  }
+  if (used == 0 && skipped > 0) {
+    error = path + ": none of its vertices are in the base mesh (wrong base mesh?)";
+    return false;
   }
   mesh.morphs.push_back(std::move(morph));
   return true;

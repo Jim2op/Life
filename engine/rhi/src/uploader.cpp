@@ -106,6 +106,35 @@ bool Uploader::upload_image(const Image& image, const void* pixels, size_t size)
   return true;
 }
 
+bool Uploader::upload_image_mips(const Image& image, const void* const* level_data, const size_t* level_size) {
+  ZoneScoped;
+  size_t total = 0;
+  for (uint32_t l = 0; l < image.mip_levels; ++l) total += core::align_up(level_size[l], 16);
+  KILN_ASSERT_MSG(total <= staging_.size, "image (%zu bytes) larger than the staging buffer", total);
+  if (total > staging_.size) return false;
+  const size_t base = reserve(total, 16);
+  if (base == ~size_t{0}) return false;
+  VkBufferImageCopy regions[16]{};
+  const uint32_t levels = image.mip_levels < 16 ? image.mip_levels : 16;
+  size_t offset = base;
+  for (uint32_t l = 0; l < levels; ++l) {
+    std::memcpy(static_cast<unsigned char*>(staging_.mapped) + offset, level_data[l], level_size[l]);
+    regions[l].bufferOffset = offset;
+    regions[l].imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l, 0, 1};
+    const uint32_t w = image.extent.width >> l, h = image.extent.height >> l;
+    regions[l].imageExtent = {w > 0 ? w : 1, h > 0 ? h : 1, 1};
+    offset += core::align_up(level_size[l], 16);
+  }
+  transition(cmd_, {image.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE, VK_PIPELINE_STAGE_2_COPY_BIT,
+                    VK_ACCESS_2_TRANSFER_WRITE_BIT});
+  vkCmdCopyBufferToImage(cmd_, staging_.buffer, image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, levels, regions);
+  transition(cmd_, {image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                    VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                    VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_TRANSFER_READ_BIT});
+  return true;
+}
+
 bool Uploader::flush() {
   if (!recording_) return true;
   ZoneScoped;

@@ -6,7 +6,7 @@
 namespace kiln::cook {
 
 // Bump when cooker logic changes in a way that changes outputs: forces a full re-cook.
-inline constexpr unsigned kCookerVersion = 1;
+inline constexpr unsigned kCookerVersion = 2;  // 2: OBJ groups, gzipped targets
 
 struct CookOptions {
   std::string manifest;     // JSON list of assets to cook

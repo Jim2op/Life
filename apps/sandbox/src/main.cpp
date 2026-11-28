@@ -9,17 +9,29 @@
 //   --demo-script [kick]  character scene: play the fixed shove sequence (or the kick only)
 //   --mesh PATH        cooked .kmesh shown in the pbr scene
 //   --shaders DIR      SPIR-V folder (default: the build's shaders folder)
+//   --cooked DIR       body scene: cooked root to stream from (default <repo>/data/cooked/makehuman)
+//   --body-mesh / --body-texture PATH   body scene: assets inside the cooked root
+//   --hot-reload       body scene: watch cooked files and reload changed ones
+//   --swap-texture-at N --swap-from PATH   body scene test: at frame N overwrite the body texture
+//                      file with PATH (simulates a re-cook); implies --hot-reload
+//   --expect-reload    exit 5 unless the body texture was hot-reloaded
+//   --max-work-ms X    exit 6 if any frame's CPU work (streaming + recording + submit) exceeded X
+//   --max-stream-ms X  exit 6 if any frame's streaming work (asset manager + GPU assets) exceeded X
 //   --compare GOLDEN   with --screenshot: compare with a golden PNG (exit 4 if the mean channel
 //                      difference is over 1.5, or over 0.5% of pixels are off by more than 24)
 // Controls: hold the right mouse button to look, WASD/QE to move, Shift to go faster, Esc quits.
 // Character scene: 1 light / 2 medium / 3 heavy shove, 4 shin kick, 5 random hit, R reset.
 // Exit code: 0 ok, 1 init failure, 2 validation errors reported, 3 screenshot failed, 4 golden mismatch.
+#include <kiln/asset/manager.h>
 #include <kiln/core/command_line.h>
+#include <kiln/core/file.h>
+#include <kiln/core/jobs.h>
 #include <kiln/core/log.h>
 #include <kiln/core/version.h>
 #include <kiln/platform/window.h>
 #include <kiln/render/camera.h>
 #include <kiln/render/frame_graph.h>
+#include <kiln/render/gpu_assets.h>
 #include <kiln/rhi/bindless.h>
 #include <kiln/rhi/buffer.h>
 #include <kiln/rhi/device.h>
@@ -31,6 +43,7 @@
 
 #include <tracy/Tracy.hpp>
 
+#include <chrono>
 #include <cstdio>
 #include <string>
 
@@ -143,6 +156,30 @@ int main(int argc, char** argv) {
     if (!demo.init(1)) return 1;
     sinit.character = &demo;
   }
+  // Body scene: asset streaming (M3).
+  core::JobSystem jobs;
+  asset::AssetManager assets;
+  render::GpuAssets gpu;
+  const std::string cooked_dir(cl.value("--cooked", KILN_SANDBOX_COOKED_DIR));
+  const std::string body_mesh_path(cl.value("--body-mesh", "characters/mh_base.kmesh"));
+  const std::string body_tex_path(cl.value("--body-texture", "textures/skin_young_light_male.ktex"));
+  const int64_t swap_at = cl.value_int("--swap-texture-at", -1);
+  const std::string swap_from(cl.value("--swap-from", ""));
+  asset::AssetHandle body_mesh_handle, body_tex_handle;
+  if (kind == sandbox::SceneKind::Body) {
+    if (!jobs.init(core::JobSystem::default_extra_workers(), core::default_allocator()) || !assets.init(cooked_dir.c_str()) ||
+        !gpu.init(device, bindless, assets, jobs)) {
+      KILN_LOG_ERROR("sandbox", "body scene: cannot stream from %s (cook it: cooker --manifest data/cook_makehuman.json "
+                     "--source data/source --out data/cooked/makehuman)", cooked_dir.c_str());
+      return 1;
+    }
+    assets.set_hot_reload(cl.has("--hot-reload") || swap_at >= 0, 0.25);
+    sinit.gpu = &gpu;
+    sinit.body_mesh = asset::AssetId::from_path(body_mesh_path);
+    sinit.body_texture = asset::AssetId::from_path(body_tex_path);
+    body_mesh_handle = assets.request(sinit.body_mesh, asset::Priority::High);
+    body_tex_handle = assets.request(sinit.body_texture, asset::Priority::Normal);
+  }
   sandbox::Scene scene;
   if (!scene.init(sinit, kind)) return 1;
   pipeline_cache.save();
@@ -164,6 +201,8 @@ int main(int argc, char** argv) {
   int64_t frame = 0;
   uint32_t recreations = 0;
   bool free_camera = false;
+  double max_work_ms = 0, max_stream_ms = 0;
+  int64_t worst_frame = -1, body_visible_frame = -1, mesh_frame = -1;
   while (max_frames <= 0 || frame < max_frames) {
     ZoneScopedN("Frame");
     if (!window.pump_events() || window.input().pressed(platform::Key::Escape)) break;
@@ -171,6 +210,17 @@ int main(int argc, char** argv) {
     window.set_relative_mouse(looking);
     if (looking) render::update_fly_camera(camera, fly_input(window.input()), 1.0f / 60.0f);
     if (frame == resize_at) window.set_size(960, 540);
+    // Hot reload test: simulate a re-cook (done by the cooker in its own process, so outside the
+    // measured frame work below).
+    if (kind == sandbox::SceneKind::Body && frame == swap_at && !swap_from.empty()) {
+      // Simulate a re-cook: overwrite the body texture's cooked file (atomic write).
+      core::Blob bytes;
+      if (core::read_file(swap_from.c_str(), core::default_allocator(), bytes) == core::FileError::None) {
+        const std::string target = cooked_dir + "/" + body_tex_path;
+        core::write_file(target.c_str(), bytes.data(), bytes.size());
+        std::printf("Frame %lld: replaced %s (hot reload test)\n", static_cast<long long>(frame), target.c_str());
+      }
+    }
     if (kind == sandbox::SceneKind::Character) {
       using platform::Key;
       const platform::InputState& in = window.input();
@@ -212,10 +262,22 @@ int main(int argc, char** argv) {
       continue;
     }
     if (acquired == rhi::SwapResult::Error) return 1;
+    const auto work_start = std::chrono::steady_clock::now();
 
     const bool last = max_frames > 0 && frame == max_frames - 1;
     const bool capture = want_shot && last && swapchain.can_copy_from();
     bindless.begin_frame(frames.frame_number());
+    if (kind == sandbox::SceneKind::Body) {
+      ZoneScopedN("Streaming");
+      const auto s0 = std::chrono::steady_clock::now();
+      assets.update(1.5);  // streaming budget per frame (ms)
+      gpu.update(frames.frame_number());
+      const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - s0).count();
+      max_stream_ms = ms > max_stream_ms ? ms : max_stream_ms;
+      if (mesh_frame < 0 && gpu.mesh(sinit.body_mesh) != nullptr) mesh_frame = frame;
+      if (body_visible_frame < 0 && gpu.mesh(sinit.body_mesh) != nullptr && gpu.texture(sinit.body_texture) != rhi::kInvalidBindless)
+        body_visible_frame = frame;
+    }
     scene.update(static_cast<uint32_t>(frames.frame_number() % sandbox::Scene::kSlots));
     graph.reset();
     const VkExtent2D e = swapchain.extent();
@@ -252,6 +314,13 @@ int main(int argc, char** argv) {
     bindless.bind(f->cmd);
     graph.execute(f->cmd);
     if (!frames.submit(*f, swapchain.render_finished(image))) return 1;
+    {
+      const double work = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - work_start).count();
+      if (frame >= 3 && work > max_work_ms) {  // the first frames compile/allocate transients
+        max_work_ms = work;
+        worst_frame = frame;
+      }
+    }
     if (swapchain.present(image) == rhi::SwapResult::OutOfDate) {
       swapchain.recreate(window.width(), window.height());
       ++recreations;
@@ -262,6 +331,27 @@ int main(int argc, char** argv) {
   vkDeviceWaitIdle(device.device());
 
   int exit_code = 0;
+  std::printf("Frame CPU work (streaming + record + submit): max %.3f ms at frame %lld\n", max_work_ms,
+              static_cast<long long>(worst_frame));
+  if (kind == sandbox::SceneKind::Body) {
+    const render::GpuAssetStats gs = gpu.stats();
+    std::printf("Streaming: max %.3f ms per frame; mesh ready at frame %lld (load %.2f ms), body textured at frame %lld "
+                "(upload %.2f ms); texture reloads %u\n",
+                max_stream_ms, static_cast<long long>(mesh_frame), gs.last_mesh_load_ms, static_cast<long long>(body_visible_frame),
+                gs.last_texture_upload_ms, gs.texture_reloads);
+    if (cl.has("--expect-reload") && gs.texture_reloads == 0) {
+      KILN_LOG_ERROR("sandbox", "expected the body texture to hot-reload, it did not");
+      exit_code = 5;
+    }
+  }
+  if (cl.has("--max-stream-ms") && max_stream_ms > static_cast<double>(cl.value_int("--max-stream-ms", 0)) && exit_code == 0) {
+    KILN_LOG_ERROR("sandbox", "streaming work %.3f ms in one frame exceeded the limit", max_stream_ms);
+    exit_code = 6;
+  }
+  if (cl.has("--max-work-ms") && max_work_ms > static_cast<double>(cl.value_int("--max-work-ms", 0)) && exit_code == 0) {
+    KILN_LOG_ERROR("sandbox", "frame CPU work %.3f ms exceeded the limit", max_work_ms);
+    exit_code = 6;
+  }
   if (want_shot) {
     if (!shot_taken) {
       KILN_LOG_ERROR("sandbox", "screenshot requested but not captured (swapchain can't be copied, or --frames 0)");
@@ -305,6 +395,13 @@ int main(int argc, char** argv) {
   graph.shutdown(device);
   scene.shutdown();
   demo.shutdown();
+  if (kind == sandbox::SceneKind::Body) {
+    assets.release(body_mesh_handle);
+    assets.release(body_tex_handle);
+    assets.shutdown();  // runs the unload hooks, so before the GPU side goes away
+    gpu.shutdown();
+    jobs.shutdown();
+  }
   pipeline_cache.shutdown();
   bindless.shutdown();
   frames.shutdown();

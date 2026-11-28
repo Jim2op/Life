@@ -25,6 +25,10 @@ class Uploader {
   // Fills mip 0 of `image` (tightly packed rows) and leaves it in SHADER_READ_ONLY_OPTIMAL.
   // The whole image must fit in the staging buffer.
   bool upload_image(const Image& image, const void* pixels, size_t size);
+  // Fills every mip level (any format, including block-compressed) from `level_data[i]` /
+  // `level_size[i]` and leaves the image in SHADER_READ_ONLY_OPTIMAL. All levels together must fit
+  // in the staging buffer.
+  bool upload_image_mips(const Image& image, const void* const* level_data, const size_t* level_size);
   // Submits pending copies and waits. Results are visible to all later GPU work.
   bool flush();
 

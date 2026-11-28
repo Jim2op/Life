@@ -4,7 +4,8 @@ kiln_runtime_flags(sandbox)
 kiln_add_shaders(sandbox SOURCES
   ${CMAKE_SOURCE_DIR}/shaders/triangle.vs.hlsl ${CMAKE_SOURCE_DIR}/shaders/triangle.ps.hlsl
   ${CMAKE_SOURCE_DIR}/shaders/mesh.vs.hlsl ${CMAKE_SOURCE_DIR}/shaders/mesh.ps.hlsl)
-target_compile_definitions(sandbox PRIVATE KILN_SANDBOX_SHADER_DIR="${KILN_SHADER_DIR}" KILN_SANDBOX_CACHE_DIR="${CMAKE_BINARY_DIR}")
+target_compile_definitions(sandbox PRIVATE KILN_SANDBOX_SHADER_DIR="${KILN_SHADER_DIR}" KILN_SANDBOX_CACHE_DIR="${CMAKE_BINARY_DIR}"
+  KILN_SANDBOX_COOKED_DIR="${CMAKE_SOURCE_DIR}/data/cooked/makehuman")
 
 # Smoke test: open a hidden window, run 10 frames, exit 0.
 add_test(NAME sandbox_smoke_10_frames COMMAND sandbox --frames 10 --hidden --scene clear)
@@ -32,3 +33,29 @@ set_tests_properties(sandbox_golden_triangle PROPERTIES LABELS gpu)
 # The character demo runs its scripted sequence (shoves, fall, get-up, kneel) with validation on.
 add_test(NAME sandbox_character_demo COMMAND sandbox --frames 900 --hidden --scene character --demo-script)
 set_tests_properties(sandbox_character_demo PROPERTIES LABELS gpu)
+
+# M3 done-when on the real MakeHuman body (only when the CC0 data has been fetched:
+# python -I tools/scripts/fetch_makehuman.py). Cooks into the build folder (a no-op after the
+# first run), streams the body with at most 2 ms of streaming work per frame (optimised builds), and checks a
+# live texture hot reload.
+if(TARGET cooker AND EXISTS ${CMAKE_SOURCE_DIR}/data/source/makehuman/mpfb2_data/3dobjs/base.obj)
+  set(KILN_MH_COOKED ${CMAKE_BINARY_DIR}/cooked_makehuman)
+  set(KILN_MH_RELOAD ${CMAKE_BINARY_DIR}/out/hotreload)
+  if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
+    set(KILN_MH_BUDGET --max-stream-ms 2)  # streaming work per frame (the M3 hitch criterion)
+  else()
+    set(KILN_MH_BUDGET)
+  endif()
+  add_test(NAME cook_makehuman COMMAND cooker --manifest ${CMAKE_SOURCE_DIR}/data/cook_makehuman.json
+           --source ${CMAKE_SOURCE_DIR}/data/source --out ${KILN_MH_COOKED})
+  set_tests_properties(cook_makehuman PROPERTIES FIXTURES_SETUP cooked_makehuman TIMEOUT 600)
+  add_test(NAME sandbox_m3_stream_body COMMAND sandbox --frames 240 --hidden --scene body --cooked ${KILN_MH_COOKED}
+           ${KILN_MH_BUDGET} --screenshot ${CMAKE_BINARY_DIR}/out/m3_body.png)
+  set_tests_properties(sandbox_m3_stream_body PROPERTIES LABELS gpu FIXTURES_REQUIRED cooked_makehuman)
+  add_test(NAME prepare_hot_reload COMMAND ${CMAKE_COMMAND} -E copy_directory ${KILN_MH_COOKED} ${KILN_MH_RELOAD})
+  set_tests_properties(prepare_hot_reload PROPERTIES FIXTURES_REQUIRED cooked_makehuman FIXTURES_SETUP hot_reload_copy)
+  add_test(NAME sandbox_m3_texture_hot_reload COMMAND sandbox --frames 200 --hidden --scene body --cooked ${KILN_MH_RELOAD}
+           --swap-texture-at 90 --swap-from ${KILN_MH_RELOAD}/textures/skin_young_dark_female.ktex --expect-reload
+           ${KILN_MH_BUDGET} --screenshot ${CMAKE_BINARY_DIR}/out/m3_hot_reload.png)
+  set_tests_properties(sandbox_m3_texture_hot_reload PROPERTIES LABELS gpu FIXTURES_REQUIRED hot_reload_copy)
+endif()

@@ -162,6 +162,7 @@ bool parse_scene(std::string_view name, SceneKind& out) {
   else if (name == "triangle") out = SceneKind::Triangle;
   else if (name == "pbr") out = SceneKind::Pbr;
   else if (name == "character") out = SceneKind::Character;
+  else if (name == "body") out = SceneKind::Body;
   else return false;
   return true;
 }
@@ -181,10 +182,14 @@ bool Scene::init(const SceneInit& init, SceneKind kind) {
   device_ = init.device;
   bindless_ = init.bindless;
   character_ = init.character;
+  gpu_ = init.gpu;
+  body_mesh_ = init.body_mesh;
+  body_texture_ = init.body_texture;
   kind_ = kind;
   shader_dir_ = init.shader_dir != nullptr ? init.shader_dir : ".";
   if (kind == SceneKind::Clear) return true;
   if (kind == SceneKind::Character && character_ == nullptr) return false;
+  if (kind == SceneKind::Body && gpu_ == nullptr) return false;
   rhi::GraphicsPipelineDesc pd;
   pd.color_format = init.color_format;
   if (kind == SceneKind::Triangle) {
@@ -229,9 +234,9 @@ bool Scene::build_meshes(const SceneInit& init) {
     checker_index_ = bindless_->add_sampled_image(checker_.view);
     g.begin();
     build_plane(1.0f, g.verts, g.idx);
-    const float half = kind_ == SceneKind::Character ? 10.0f : 4.0f;
+    const float half = kind_ == SceneKind::Pbr ? 4.0f : 10.0f;
     add_draw(static_cast<uint32_t>(inst.size()), 1, false);
-    inst.push_back(make_instance({0, 0, 0}, id, {half, 1, half}, {1, 1, 1}, 0.7f, 0.0f, checker_index_, kind_ == SceneKind::Character ? half * 0.5f : 8.0f));
+    inst.push_back(make_instance({0, 0, 0}, id, {half, 1, half}, {1, 1, 1}, 0.7f, 0.0f, checker_index_, kind_ == SceneKind::Pbr ? 8.0f : half * 0.5f));
   }
 
   if (kind_ == SceneKind::Pbr) {
@@ -255,6 +260,13 @@ bool Scene::build_meshes(const SceneInit& init) {
       add_draw(static_cast<uint32_t>(inst.size()), 1, false);
       inst.push_back(make_instance(Vec3{0, 0, 0.9f} - center * s, id, {s, s, s}, {0.85f, 0.85f, 0.8f}, 0.35f, 0.0f));
     }
+  } else if (kind_ == SceneKind::Body) {
+    // The streamed body: one instance in the per-frame buffer (its texture index can change on hot reload).
+    dynamic_count_ = 1;
+    if (!rhi::create_buffer(*device_, size_t{kSlots} * sizeof(GpuInstance),
+                            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+                            rhi::MemoryUsage::Upload, dynamic_))
+      return false;
   } else if (kind_ == SceneKind::Character) {
     // One mesh per body part, sized exactly like its physics shape; poses come every frame.
     dynamic_count_ = character_->part_count();
@@ -287,8 +299,20 @@ bool Scene::build_meshes(const SceneInit& init) {
 }
 
 void Scene::update(uint32_t slot) {
-  if (kind_ != SceneKind::Character || dynamic_.mapped == nullptr) return;
+  if (dynamic_.mapped == nullptr) return;
   slot_ = slot % kSlots;
+  if (kind_ == SceneKind::Body) {
+    const render::GpuMesh* m = gpu_->mesh(body_mesh_);
+    const uint32_t tex = gpu_->texture(body_texture_);
+    const float lift = m != nullptr ? -m->aabb_min.y : 0.0f;  // feet on the ground
+    auto* out = static_cast<GpuInstance*>(dynamic_.mapped) + slot_;
+    // Untextured until the skin streams in: a neutral clay colour.
+    const Vec3 color = tex != rhi::kInvalidBindless ? Vec3{1, 1, 1} : Vec3{0.7f, 0.66f, 0.62f};
+    *out = make_instance({0, lift, 0}, Quat::identity(), {1, 1, 1}, color, 0.55f, 0.0f, tex, 1.0f);
+    rhi::flush_buffer(*device_, dynamic_);
+    return;
+  }
+  if (kind_ != SceneKind::Character) return;
   auto* out = static_cast<GpuInstance*>(dynamic_.mapped) + size_t{slot_} * dynamic_count_;
   for (uint32_t p = 0; p < dynamic_count_; ++p) {
     Transform t;
@@ -305,6 +329,9 @@ void Scene::frame_camera(render::Camera& camera) const {
   if (kind_ == SceneKind::Pbr) {
     camera.position = {0.0f, 1.55f, 3.4f};
     camera.look_at({0.0f, 0.75f, 0.0f});
+  } else if (kind_ == SceneKind::Body) {
+    camera.position = {0.9f, 1.25f, 2.4f};
+    camera.look_at({0.0f, 0.95f, 0.0f});
   } else if (kind_ == SceneKind::Character) {
     camera.position = {2.6f, 1.5f, 3.2f};
     camera.look_at({0.0f, 0.85f, 0.6f});
@@ -340,6 +367,15 @@ void Scene::draw(VkCommandBuffer cmd, VkExtent2D extent, const render::Camera& c
     push.instances = draws_[d].dynamic ? dynamic_base : instances_.address;
     vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
     vkCmdDrawIndexed(cmd, draws_[d].index_count, draws_[d].instance_count, draws_[d].first_index, 0, draws_[d].first_instance);
+  }
+  if (kind_ == SceneKind::Body) {
+    const render::GpuMesh* m = gpu_->mesh(body_mesh_);
+    if (m == nullptr) return;  // still streaming
+    push.vertices = m->vertices.address;
+    push.instances = dynamic_base;
+    vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
+    vkCmdBindIndexBuffer(cmd, m->indices.buffer, 0, VK_INDEX_TYPE_UINT32);
+    vkCmdDrawIndexed(cmd, m->index_count, 1, 0, 0, 0);
   }
 }
 
