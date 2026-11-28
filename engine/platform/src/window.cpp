@@ -25,8 +25,10 @@ bool Window::open(const WindowDesc& desc) {
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
     return false;
   }
-  width_ = desc.width;
-  height_ = desc.height;
+  int pw = 0, ph = 0;
+  SDL_GetWindowSizeInPixels(window_, &pw, &ph);
+  width_ = static_cast<uint32_t>(pw);
+  height_ = static_cast<uint32_t>(ph);
   return true;
 }
 
@@ -36,6 +38,21 @@ void Window::close() {
   window_ = nullptr;
   SDL_QuitSubSystem(SDL_INIT_VIDEO);
   SDL_Quit();
+}
+
+Window::Native Window::native() const {
+  Native n;
+  if (window_ == nullptr) return n;
+  const SDL_PropertiesID props = SDL_GetWindowProperties(window_);
+#if defined(_WIN32)
+  n.window = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+  n.instance = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_INSTANCE_POINTER, nullptr);
+#endif
+  return n;
+}
+
+void Window::set_size(uint32_t width, uint32_t height) {
+  if (window_ != nullptr) SDL_SetWindowSize(window_, static_cast<int>(width), static_cast<int>(height));
 }
 
 bool Window::pump_events() {
@@ -48,6 +65,16 @@ bool Window::pump_events() {
       case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         keep_running = false;
         break;
+      case SDL_EVENT_WINDOW_MINIMIZED:
+        width_ = height_ = 0;
+        break;
+      case SDL_EVENT_WINDOW_RESTORED: {
+        int pw = 0, ph = 0;
+        SDL_GetWindowSizeInPixels(window_, &pw, &ph);
+        width_ = static_cast<uint32_t>(pw);
+        height_ = static_cast<uint32_t>(ph);
+        break;
+      }
       case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
         width_ = static_cast<uint32_t>(event.window.data1);
         height_ = static_cast<uint32_t>(event.window.data2);

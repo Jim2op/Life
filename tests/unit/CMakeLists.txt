@@ -31,3 +31,13 @@ add_test(NAME kiln_math_tests COMMAND kiln_math_tests)
 if(KILN_ASAN AND MSVC)
   set_tests_properties(kiln_core_tests kiln_math_tests PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${KILN_MSVC_BIN}")
 endif()
+
+# GPU tests (client builds only): need a Vulkan 1.3 GPU.
+if(NOT KILN_HEADLESS)
+  add_executable(kiln_rhi_tests main.cpp rhi/test_device.cpp)
+  target_link_libraries(kiln_rhi_tests PRIVATE kiln::rhi doctest::doctest)
+  target_compile_options(kiln_rhi_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 /WX /utf-8 /EHsc>)
+  target_compile_definitions(kiln_rhi_tests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
+  add_test(NAME kiln_rhi_tests COMMAND kiln_rhi_tests)
+  set_tests_properties(kiln_rhi_tests PROPERTIES LABELS gpu)
+endif()

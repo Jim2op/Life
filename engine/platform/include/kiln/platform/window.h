@@ -30,6 +30,17 @@ class Window {
   bool pump_events();
 
   bool is_open() const { return window_ != nullptr; }
+
+  // OS handles for graphics surface creation (Win32: HWND and HINSTANCE).
+  struct Native {
+    void* window = nullptr;
+    void* instance = nullptr;
+  };
+  Native native() const;
+
+  // Requests a new client size. The change arrives through pump_events() as a pixel-size update.
+  void set_size(uint32_t width, uint32_t height);
+  bool minimized() const { return width_ == 0 || height_ == 0; }
   uint32_t width() const { return width_; }
   uint32_t height() const { return height_; }
 

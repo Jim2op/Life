@@ -6,14 +6,32 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 |---|---|
 | M0: Toolchain and skeleton project | **Done** (2026-11-28) |
 | M1: Core and math | **Done** (2026-11-28) |
-| M2: Vulkan RHI | Next (needs the Vulkan SDK installed first) |
+| M2: Vulkan RHI and the first triangle → mesh | **In progress**: device, swapchain, clear, screenshot done; shaders and validation blocked on the Vulkan SDK |
 | M3–M13 | Not started |
 
 ## Environment
 
 - Windows 11, Visual Studio 18 (2026) Community with MSVC, CMake 4.4.3, Ninja (bundled with VS), Git 2.55.
 - vcpkg: the copy bundled with Visual Studio (`<VS>\VC\vcpkg`), manifest mode, baseline pinned in `vcpkg-configuration.json`.
-- Vulkan SDK: **not installed yet**. Needed before M2.
+- Vulkan SDK: **not installed yet**. Installer 1.4.363.1 downloaded and signature-checked (LunarG, Inc. via DigiCert); the install is waiting on the Windows admin prompt. Needed for DXC (shaders) and the validation layers.
+- GPU: NVIDIA GeForce RTX 4060 Laptop GPU, driver 621.24, Vulkan 1.4.357; ray query, acceleration structures and mesh shaders available.
+
+## M2: Vulkan RHI and the first triangle → mesh (in progress)
+
+Started 2026-11-28 without the Vulkan SDK: everything that needs only the driver's Vulkan runtime and the vcpkg packages (headers, loader, volk, VMA).
+
+### Done so far
+- `kiln::rhi` (client-only): `Device` (volk loader, Vulkan 1.3 instance, debug messenger, Win32 surface, GPU selection preferring discrete, required 1.2/1.3 features: dynamic rendering, synchronization2, descriptor indexing, buffer device address, timeline semaphores, scalar layout; detects ray query / acceleration structure / mesh shader; one graphics+present queue; VMA via volk; immediate-submit helper). Validation + sync validation are requested automatically and switch on when the layer exists.
+- `Swapchain` (sRGB BGRA8, vsync FIFO or mailbox/immediate, TRANSFER_SRC for screenshots, per-image present semaphores, recreate on resize/out-of-date, minimise handling) and `FrameRing` (2 frames in flight).
+- `Buffer` (GPU-only / upload / readback via VMA, device addresses), `Image` (2D + view), sync2 `transition()` helper, `write_png` (stb_image_write through the atomic file writer).
+- Platform: `Window::native()`, `set_size()`, minimise tracking.
+- Sandbox: clear pass with dynamic rendering, `--screenshot`, `--resize-at`, `--no-validation`; exit code 2 if validation reports errors.
+- Tests: `kiln_rhi_tests` (headless device, buffer round trip through GPU copies, offscreen dynamic-rendering clear checked pixel by pixel, repeated create/destroy) and ctest `sandbox_300_frames_resize` (300 frames, resize at 150, screenshot). All pass in debug and release. Screenshot: `out/m2_clear.png` (960×540 after resize, expected slate colour).
+
+### Blocked on the Vulkan SDK
+- DXC shader build step in CMake, pipelines, pipeline cache, the triangle and the glTF PBR mesh.
+- **Zero validation errors over 300 frames including a resize**: the run passes with 0 errors, but validation is **OFF** (layer not installed), so this is **not verified** yet.
+- Bindless descriptor heap, staging uploads, frame graph and debug camera can be built next without the SDK; RenderDoc capture check needs RenderDoc installed.
 
 ## M1: Core and math
 
