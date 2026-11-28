@@ -1,0 +1,17 @@
+# Build output
+/build/
+/out/
+/data/cooked/
+/vcpkg_installed/
+
+# IDE / tools
+/.vs/
+/.vscode/
+*.user
+*.suo
+*.rdc
+*.tracy
+CMakeUserPresets.json
+
+# Local Claude settings
+/.claude/settings.local.json

@@ -1,0 +1,1 @@
+# data/ — source/ raw third-party assets (each listed in source/LICENSES.md), specs/ schemas (skeleton, DNA, physics), defs/ gameplay data (vehicles, weapons, robberies, prices), cooked/ build output (gitignored).

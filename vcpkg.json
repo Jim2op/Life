@@ -1,0 +1,19 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "kiln",
+  "version": "0.0.1",
+  "description": "Kiln engine and Getaway. Dependencies are limited to sub-plan 01 section 1.",
+  "dependencies": [
+    "sdl3",
+    "volk",
+    "vulkan-memory-allocator",
+    { "name": "imgui", "features": [ "docking-experimental", "sdl3-binding", "vulkan-binding" ] },
+    "stb",
+    "ktx",
+    "basisu",
+    "cgltf",
+    "yyjson",
+    "doctest",
+    "tracy"
+  ]
+}

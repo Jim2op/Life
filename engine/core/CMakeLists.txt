@@ -1,0 +1,6 @@
+# kiln::core: headless-safe. Must never depend on platform/rhi/render/audio/ui.
+kiln_add_module(core
+  SOURCES
+    src/version.cpp
+    src/command_line.cpp
+)

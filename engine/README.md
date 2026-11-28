@@ -1,0 +1,1 @@
+# engine/ — Kiln engine (C++20). One module per folder: core, math, platform, rhi, render, asset, scene, anim, physics, vehicle, character, net, audio, ui. Public headers in <module>/include/kiln/<module>/. Modules built by the headless server must not depend on rhi/render/audio/ui.

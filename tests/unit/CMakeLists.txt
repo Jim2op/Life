@@ -1,0 +1,12 @@
+find_package(doctest CONFIG REQUIRED)
+
+# One test executable per engine module keeps link times short and failures local.
+add_executable(kiln_core_tests
+  main.cpp
+  core/test_version.cpp
+  core/test_command_line.cpp
+)
+target_link_libraries(kiln_core_tests PRIVATE kiln::core doctest::doctest)
+target_compile_options(kiln_core_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 /WX /utf-8 /EHsc>)
+target_compile_definitions(kiln_core_tests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
+add_test(NAME kiln_core_tests COMMAND kiln_core_tests)
