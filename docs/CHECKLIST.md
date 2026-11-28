@@ -50,6 +50,10 @@ Last updated: 2026-11-28. Tests: **331 test cases**, all passing in debug, relea
 - [x] Verlet chains for hair/cloth tails (length-preserving, body collision, any frame rate)
 - [x] Drop test and 200 N push test pass on all 5 body presets (tallest/shortest/heaviest/slimmest); 0.12 ms per ragdoll
 
+### M7b: Jiggle (numeric checks done; golden frames need the SDK)
+- [x] 11 soft-tissue regions driven by body shape and age; clothing support; LOD; 200 characters in 0.046 ms
+- [x] Heaviest body jiggles ~7x more than the slimmest; a sports top damps the chest ~9x
+
 ### Cross-platform
 - [x] Windows + Linux are both first-class targets (plans, code, presets); headless server build verified on Windows
 - [x] Only Linux-compatible dependencies
@@ -70,6 +74,7 @@ Do these first once the SDK is installed (installer already downloaded and signa
 - [ ] **M5**: GPU morph targets, 50 active in < 0.5 ms
 - [ ] **M5**: golden screenshots of the T-pose and mid-walk; visual check of the 60 s idle
 - [ ] **M7**: golden screenshot sequence of a ragdoll fall; debug-line rendering
+- [ ] **M7b**: golden frame sequence of a run cycle with jiggle
 - [ ] Everything visual from **M8** on (skin, eyes, hair, clothing, the creator app)
 
 ---
@@ -90,7 +95,6 @@ Do these first once the SDK is installed (installer already downloaded and signa
 ## 📋 Still to do
 
 ### Phase 1 (this sub-plan)
-- [ ] **M7b** Jiggle physics: chest, belly, glutes, thighs, arms, cheeks; clothing support; LOD *(CPU — can start now)*
 - [ ] **M7c** Procedural reactions: every hit/push/fall different, balance + recovery steps, reflexes, body-type-dependent *(CPU — can start now)*
 - [ ] **M8** Rig builder + character DNA: skeleton spec, ~40 body sliders, face sliders, shape solver, skeleton fitter, physics proxy *(needs MakeHuman assets)*
 - [ ] **M9** Skin + eyes rendering *(needs SDK + HDRIs; review gate)*

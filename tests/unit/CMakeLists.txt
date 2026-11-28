@@ -80,7 +80,7 @@ target_compile_options(kiln_physics_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 
 target_compile_definitions(kiln_physics_tests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 add_test(NAME kiln_physics_tests COMMAND kiln_physics_tests)
 
-add_executable(kiln_character_tests main.cpp character/test_ragdoll.cpp)
+add_executable(kiln_character_tests main.cpp character/test_ragdoll.cpp character/test_jiggle.cpp)
 target_link_libraries(kiln_character_tests PRIVATE kiln::character doctest::doctest)
 target_compile_options(kiln_character_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 /WX /utf-8 /EHsc>)
 target_compile_definitions(kiln_character_tests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS NOMINMAX)

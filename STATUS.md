@@ -12,7 +12,8 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M5: Animation and skinning | **In progress**: all CPU work done and tested; GPU skinning/morphs and golden screenshots wait on the SDK |
 | M6: Physics engine, part 1 (rigid bodies) | **Done** (2026-11-28) |
 | M7: Physics part 2 (joints, ragdoll, active ragdoll) | **In progress**: all physics checks pass on every preset; only the golden screenshot sequence of a fall waits on the SDK |
-| M7b, M7c, M8–M13 | Not started (M11b = character dev tool, before M12) |
+| M7b: Secondary motion (jiggle) | **In progress**: all numeric checks pass on every preset; golden run-cycle frames wait on the SDK |
+| M7c, M8–M13 | Not started (M11b = character dev tool, before M12) |
 
 ## Needs you (blocked work, do these first when possible)
 
@@ -38,6 +39,7 @@ SDK work queued by later milestones (built CPU-side already; the GPU half waits 
 - [ ] **M5**: golden screenshots of the T-pose and mid-walk (procedural test humanoid, then the real rig at M8).
 - [ ] **M5**: visual check of the 60 s idle capture with the life layer (the numeric checks already pass).
 - [ ] **M7**: golden screenshot sequence of a ragdoll fall (all numeric checks already pass); debug-line rendering of bodies and joints.
+- [ ] **M7b**: golden frame sequence of a run cycle with jiggle; sandbox debug view of jiggle offsets (lines).
 
 ### 2. Downloads that need your approval (Claude may not download files without a yes)
 - [ ] **MakeHuman / MPFB2 base assets (CC0)**: base mesh, skeleton, face/body morph targets, eyes, eyebrows, eyelashes, teeth, CC0 clothes. Needed for the M3 done-when (cook the base mesh + 50 targets) and everything after. Claude will state the exact files, source URL and size before downloading.
@@ -73,6 +75,22 @@ M2 can't finish without the SDK, so at the user's request (2026-11-28) work cont
 - vcpkg: the copy bundled with Visual Studio (`<VS>\VC\vcpkg`), manifest mode, baseline pinned in `vcpkg-configuration.json`.
 - Vulkan SDK: **not installed yet**. Installer 1.4.363.1 downloaded and signature-checked (LunarG, Inc. via DigiCert); the install is waiting on the Windows admin prompt (still open as of the last check). Needed for DXC (shaders) and the validation layers.
 - GPU: NVIDIA GeForce RTX 4060 Laptop GPU, driver 621.24, Vulkan 1.4.357; ray query, acceleration structures and mesh shaders available.
+
+## M7b: Secondary motion (jiggle)
+
+Started 2026-11-28. Everything except the golden frame sequence is done.
+
+- `kiln::character::JiggleSystem`: 11 regions (chest L/R, belly, glutes L/R, thighs L/R, upper arms L/R, cheeks L/R), each a damped spring on its parent bone driven by the bone's motion; parameters derived once from the body (fat, muscle, chest/glute/belly size, age, height) via `jiggle_params`; clothing support per region (stiffer, more damped, smaller travel); travel limits; LOD Full / Mid (vertical only) / Off (0.2 s fade); all characters stepped together in packed arrays at a fixed 120 Hz; deterministic.
+- **Placement deviation**: the plan lists the jiggle solver under `kiln::physics`; it lives in `kiln::character` because it's driven by skeleton bones and physics must not depend on animation.
+
+| Check | Result |
+|---|---|
+| Walk, run and 1 m drop on every extreme preset: visible but stable, never past a bone's limit | Pass: walk 3-22 mm, run 9-42 mm, drop reaches the limit on landing; never past the limit; late-60 s peaks never above early peaks (no growth) |
+| Heaviest moves noticeably more than slimmest | Pass: drop belly **41 mm vs 6 mm**, chest 41 vs 10 mm |
+| 200 characters with jiggle LOD <= 0.3 ms CPU | Pass: **0.046 ms** (20 full / 80 mid / 100 off) |
+| Same inputs, bit-identical offsets | Pass |
+| Golden frame sequence of a run cycle | **Waiting on the SDK** |
+| Also | a sports top cuts heavy running chest motion 42 -> 4.6 mm; LOD Mid has no side motion; LOD Off fades out with no per-frame jump over 2 mm |
 
 ## M7: Physics part 2 (joints, ragdoll, active ragdoll)
 
