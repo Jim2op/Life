@@ -154,6 +154,11 @@ class PhysicsWorld {
   // Sweeps a sphere; returns the first hit along the path.
   bool sweep_sphere(Vec3 from, Vec3 to, float radius, uint32_t layer_mask, RayHit& hit) const;
 
+  // Per-pair collision filter (e.g. ragdoll parts that overlap in the bind pose). Counted, so it
+  // combines with joints' collide_connected = false.
+  void disable_collision(BodyId a, BodyId b);
+  void enable_collision(BodyId a, BodyId b);
+
   JointId create_joint(const JointDesc& desc);
   void destroy_joint(JointId id);
   JointDesc& joint(JointId id);  // edit motor settings / targets between steps

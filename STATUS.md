@@ -11,7 +11,8 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M4: ECS and scene | **Done** (2026-11-28) |
 | M5: Animation and skinning | **In progress**: all CPU work done and tested; GPU skinning/morphs and golden screenshots wait on the SDK |
 | M6: Physics engine, part 1 (rigid bodies) | **Done** (2026-11-28) |
-| M7–M13 | Not started |
+| M7: Physics part 2 (joints, ragdoll, active ragdoll) | **In progress**: all physics checks pass on every preset; only the golden screenshot sequence of a fall waits on the SDK |
+| M7b, M7c, M8–M13 | Not started (M11b = character dev tool, before M12) |
 
 ## Needs you (blocked work, do these first when possible)
 
@@ -36,6 +37,7 @@ SDK work queued by later milestones (built CPU-side already; the GPU half waits 
 - [ ] **M5**: GPU morph targets (compute, sparse deltas) checked against `apply_morphs`; **50 active morphs < 0.5 ms GPU**.
 - [ ] **M5**: golden screenshots of the T-pose and mid-walk (procedural test humanoid, then the real rig at M8).
 - [ ] **M5**: visual check of the 60 s idle capture with the life layer (the numeric checks already pass).
+- [ ] **M7**: golden screenshot sequence of a ragdoll fall (all numeric checks already pass); debug-line rendering of bodies and joints.
 
 ### 2. Downloads that need your approval (Claude may not download files without a yes)
 - [ ] **MakeHuman / MPFB2 base assets (CC0)**: base mesh, skeleton, face/body morph targets, eyes, eyebrows, eyelashes, teeth, CC0 clothes. Needed for the M3 done-when (cook the base mesh + 50 targets) and everything after. Claude will state the exact files, source URL and size before downloading.
@@ -71,6 +73,36 @@ M2 can't finish without the SDK, so at the user's request (2026-11-28) work cont
 - vcpkg: the copy bundled with Visual Studio (`<VS>\VC\vcpkg`), manifest mode, baseline pinned in `vcpkg-configuration.json`.
 - Vulkan SDK: **not installed yet**. Installer 1.4.363.1 downloaded and signature-checked (LunarG, Inc. via DigiCert); the install is waiting on the Windows admin prompt (still open as of the last check). Needed for DXC (shaders) and the validation layers.
 - GPU: NVIDIA GeForce RTX 4060 Laptop GPU, driver 621.24, Vulkan 1.4.357; ray query, acceleration structures and mesh shaders available.
+
+## M7: Physics part 2 (joints, ragdoll, active ragdoll)
+
+Started 2026-11-28. Everything except the golden screenshot sequence is done.
+
+### What was built
+- **Joints** in `kiln::physics`: ball, hinge, swing-twist (cone + twist limits), fixed; **motors** (velocity, and pose-chasing with a torque cap for active ragdolls); connected bodies skip collision; a per-pair collision filter; joints join islands; motor-driven bodies stay awake. Point rows solved as a 3x3 block, **speculative limits** (active 0.1 rad early, only stop motion that would cross the limit, so they never toggle), limits at +-pi mean free, joints solved after contacts in each iteration, position errors fixed in the position pass.
+- **`kiln::character`** (new module, headless-safe): `Ragdoll` from a physics proxy (bodies, joints, limits, motor torques), pose matching (`drive_to`), muscle strength (limp..strong), pelvis root drive (stand-in for M7c balance), partial ragdoll with per-bone weights (`read_pose`), hit impulses at the nearest part, settle/facing detection, `get_up_blend`. Parts that overlap in the bind pose don't collide (filters removed on destroy).
+- **Test proxy**: 16 bodies for the procedural humanoid (hinge knees/elbows with human ranges, swing-twist elsewhere), scaled for mass, height and thickness. M8's proxy builder will produce these per character.
+- **Verlet chains** (`verlet.h`): fixed 120 Hz internal step, distance + bend constraints, capsule and ground collision, follow-the-leader length restore, teleport-safe.
+
+### Done-when evidence (release, presets: default 1.75 m/75 kg, tallest 2.0 m/95 kg, shortest 1.5 m/50 kg, heaviest 130 kg thick, slimmest 50 kg thin)
+| Check | Result |
+|---|---|
+| Ragdoll dropped from 2 m settles without jitter or limb explosions | Pass on all 5: max joint gap **1.5-5.8 mm**, max speed 6.2 m/s, nothing below the floor, last-second motion <= 1 mm/frame |
+| Active ragdoll holds a standing pose under 200 N and recovers | Pass on all 5: pose error at rest <= 0.34 deg, during a 0.3 s 200 N chest push <= 2.5 deg, 2 s later <= 0.52 deg |
+| Extreme body presets without instability | Pass (both checks above run on all 5) |
+| Golden screenshot sequence of a fall | **Waiting on the SDK** |
+| Budget: 1 active ragdoll + chains <= 0.5 ms CPU | Pass: **0.12 ms** (16 bodies, 15 motorised joints, 4 substeps, 2 chains) |
+| Also | hit reaction peaks 10 deg and recovers to 0.02 deg; partial ragdoll leaves animated bones exactly; get-up blend continuous (<= 7.8 deg/frame over 0.5 s); falls bit-identical with 1 vs 7 workers; chains keep length, <= 2.3 mm into a capsule, same result at 30 and 144 fps |
+
+### Findings fixed on the way
+- Limit rows toggling on/off each substep made limp ragdolls jitter forever -> speculative limits.
+- The test foot box sat half under the floor (ground fought the ankle motor) -> sole raised onto the foot line.
+- Heavy bodies' thighs overlap in the bind pose and pushed each other forever -> bind-pose overlap filter.
+- Joints solved before contacts stretched 15 mm on impact -> joints last: 1.5-5.8 mm.
+- Long Verlet chains stretched 43% -> follow-the-leader pass.
+
+### Honest note
+The 200 N test holds the pelvis with a root drive ("hand of god"); real balance (stepping, falling over when pushed hard) is M7c.
 
 ## M6: Physics engine, part 1 (rigid bodies)
 

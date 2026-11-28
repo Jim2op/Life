@@ -4,7 +4,7 @@ One page: what's done, what needs the Vulkan SDK, what needs you, and what's lef
 measurements live in [STATUS.md](../STATUS.md); the plans are [master-plan.md](master-plan.md) and
 [plans/01-engine-and-character-creator.md](plans/01-engine-and-character-creator.md).
 
-Last updated: 2026-11-28. Tests: **312 test cases**, all passing in debug, release and AddressSanitizer builds.
+Last updated: 2026-11-28. Tests: **331 test cases**, all passing in debug, release and AddressSanitizer builds.
 
 ---
 
@@ -44,6 +44,12 @@ Last updated: 2026-11-28. Tests: **312 test cases**, all passing in debug, relea
 - [x] Shapes, collision (GJK/EPA, box clipping), broadphase tree, solver, islands, sleeping, CCD, queries, layers
 - [x] 20-box stack stable, no tunnelling at 50 m/s, energy never rises, bit-identical on any thread count, 1000 bodies in 2.6 ms
 
+### M7: Physics part 2 (all physics done; one screenshot item needs the SDK)
+- [x] Joints (ball, hinge, swing-twist, fixed) with limits, velocity + pose motors, collision filters
+- [x] Ragdoll + active ragdoll from a 16-body proxy: pose matching, partial ragdoll, hit reactions, get-up blend
+- [x] Verlet chains for hair/cloth tails (length-preserving, body collision, any frame rate)
+- [x] Drop test and 200 N push test pass on all 5 body presets (tallest/shortest/heaviest/slimmest); 0.12 ms per ragdoll
+
 ### Cross-platform
 - [x] Windows + Linux are both first-class targets (plans, code, presets); headless server build verified on Windows
 - [x] Only Linux-compatible dependencies
@@ -63,7 +69,8 @@ Do these first once the SDK is installed (installer already downloaded and signa
 - [ ] **M5**: GPU skinning (linear + dual quaternion) matching the CPU reference
 - [ ] **M5**: GPU morph targets, 50 active in < 0.5 ms
 - [ ] **M5**: golden screenshots of the T-pose and mid-walk; visual check of the 60 s idle
-- [ ] Everything visual from **M7** on (ragdoll fall sequences, skin, eyes, hair, clothing, the creator app)
+- [ ] **M7**: golden screenshot sequence of a ragdoll fall; debug-line rendering
+- [ ] Everything visual from **M8** on (skin, eyes, hair, clothing, the creator app)
 
 ---
 
@@ -83,7 +90,6 @@ Do these first once the SDK is installed (installer already downloaded and signa
 ## 📋 Still to do
 
 ### Phase 1 (this sub-plan)
-- [ ] **M7** Physics part 2: joints, motors, ragdoll, active ragdoll, get-up, Verlet chains *(CPU — can start now)*
 - [ ] **M7b** Jiggle physics: chest, belly, glutes, thighs, arms, cheeks; clothing support; LOD *(CPU — can start now)*
 - [ ] **M7c** Procedural reactions: every hit/push/fall different, balance + recovery steps, reflexes, body-type-dependent *(CPU — can start now)*
 - [ ] **M8** Rig builder + character DNA: skeleton spec, ~40 body sliders, face sliders, shape solver, skeleton fitter, physics proxy *(needs MakeHuman assets)*

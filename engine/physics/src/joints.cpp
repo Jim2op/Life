@@ -70,6 +70,9 @@ Vec3 rotation_vector(const Quat& d_in) {
 }
 
 constexpr float kJointBeta = 0.5f;  // fraction of a position error removed per position iteration
+// Limits become active this far before they're reached (speculative, like contacts): the row only
+// stops motion that would cross the limit within the substep, so it never toggles on and off.
+constexpr float kLimitMargin = 0.1f;  // radians
 
 }  // namespace
 
@@ -128,6 +131,13 @@ float PhysicsWorld::joint_separation(JointId id) const {
   return length((*bodies_)[j.b].pose.to_world(j.desc.frame_b.position) - (*bodies_)[j.a].pose.to_world(j.desc.frame_a.position));
 }
 
+void PhysicsWorld::disable_collision(BodyId a, BodyId b) { ++no_collide_[body_pair(a.index, b.index)]; }
+
+void PhysicsWorld::enable_collision(BodyId a, BodyId b) {
+  uint32_t* n = no_collide_.find(body_pair(a.index, b.index));
+  if (n && --*n == 0) no_collide_.erase(body_pair(a.index, b.index));
+}
+
 bool PhysicsWorld::ignored_pair(uint32_t a, uint32_t b) const {
   return !no_collide_.empty() && no_collide_.contains(body_pair(a, b));
 }
@@ -148,32 +158,37 @@ void PhysicsWorld::prepare_joint(Joint& j, float dt) {
   // Angular rows (re-derived every substep; impulses are kept only if the row keeps its axis).
   Vec3 axes[3];
   bool unilateral[3] = {false, false, false};
+  float room[3] = {0, 0, 0};  // remaining angle before a limit (unilateral rows)
   uint32_t rows = 0;
   const Vec3 ax = rotate(ra_q, Vec3::unit_x()), ay = rotate(ra_q, Vec3::unit_y()), az = rotate(ra_q, Vec3::unit_z());
   const Vec3 bx = rotate(rb_q, Vec3::unit_x());
   const Quat rel = normalize(conjugate(ra_q) * rb_q);
+  // Limits at +-pi (or a pi cone) mean "free": no rows, so a spinning wheel isn't stopped at +-180 deg.
+  const bool has_min = d.twist_min > -kPi + 1e-3f, has_max = d.twist_max < kPi - 1e-3f;
+  const bool has_cone = d.swing_limit < kPi - 1e-3f;
   switch (d.type) {
     case JointType::Ball: break;
     case JointType::Hinge: {
       axes[rows++] = ay;  // keep the hinge axes aligned
       axes[rows++] = az;
       const float angle = twist_angle(rel);
-      if (angle <= d.twist_min) axes[rows] = ax, unilateral[rows++] = true;
-      else if (angle >= d.twist_max) axes[rows] = -ax, unilateral[rows++] = true;
+      if (has_min && angle <= d.twist_min + kLimitMargin) axes[rows] = ax, room[rows] = angle - d.twist_min, unilateral[rows++] = true;
+      else if (has_max && angle >= d.twist_max - kLimitMargin) axes[rows] = -ax, room[rows] = d.twist_max - angle, unilateral[rows++] = true;
       break;
     }
     case JointType::SwingTwist: {
       const Vec3 t = rotate(rel, Vec3::unit_x());  // B's twist axis in A's frame
       const float swing = std::acos(clamp(t.x, -1.0f, 1.0f));
-      if (swing >= d.swing_limit) {
+      if (has_cone && swing >= d.swing_limit - kLimitMargin && swing > 1e-4f) {
         const Vec3 n_local = normalize_or(cross(Vec3::unit_x(), t), Vec3::unit_y());
         axes[rows] = -rotate(ra_q, n_local);  // only allow swinging back in
+        room[rows] = d.swing_limit - swing;
         unilateral[rows++] = true;
       }
       // Twist of the swing-twist decomposition, about B's twist axis.
       const float twist = twist_angle(rel);
-      if (twist <= d.twist_min) axes[rows] = bx, unilateral[rows++] = true;
-      else if (twist >= d.twist_max) axes[rows] = -bx, unilateral[rows++] = true;
+      if (has_min && twist <= d.twist_min + kLimitMargin) axes[rows] = bx, room[rows] = twist - d.twist_min, unilateral[rows++] = true;
+      else if (has_max && twist >= d.twist_max - kLimitMargin) axes[rows] = -bx, room[rows] = d.twist_max - twist, unilateral[rows++] = true;
       break;
     }
     case JointType::Fixed:
@@ -192,7 +207,9 @@ void PhysicsWorld::prepare_joint(Joint& j, float dt) {
       j.angular_axis[r] = axes[r];
       j.angular_unilateral[r] = unilateral[r];
       j.angular_mass[r] = angular_mass(axes[r], A.inv_inertia_world, B.inv_inertia_world);
-      j.angular_bias[r] = 0.0f;
+      // Unilateral rows allow approaching the limit by the room left this substep (cdot >= -room/dt);
+      // anything already past the limit is corrected by the position pass.
+      j.angular_bias[r] = unilateral[r] ? max(room[r], 0.0f) / dt : 0.0f;
     }
   }
   j.angular_rows = rows;

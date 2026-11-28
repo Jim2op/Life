@@ -578,7 +578,6 @@ void PhysicsWorld::solve_island(const Island& is, float dt) {
     B.w += B.inv_inertia_world * cross(c.rb, P);
   }
   for (uint32_t it = 0; it < settings_.velocity_iterations; ++it) {
-    for (uint32_t k = 0; k < is.joint_count; ++k) solve_joint_velocity((*joints_)[island_joints_[is.first_joint + k]]);
     for (uint32_t k = 0; k < is.contact_count; ++k) {
       Contact& c = (*contacts_)[island_contacts_[is.first_contact + k]];
       Body& A = (*bodies_)[c.a];
@@ -610,6 +609,8 @@ void PhysicsWorld::solve_island(const Island& is, float dt) {
       lambda = c.normal_impulse - old;
       apply(c.normal * lambda);
     }
+    // Joints last in each iteration: they get the final say, so limbs stay attached on impacts.
+    for (uint32_t k = 0; k < is.joint_count; ++k) solve_joint_velocity((*joints_)[island_joints_[is.first_joint + k]]);
   }
 }
 
@@ -665,7 +666,6 @@ void PhysicsWorld::integrate_positions(float dt) {
 
 void PhysicsWorld::solve_positions(const Island& is) {
   for (uint32_t it = 0; it < settings_.position_iterations; ++it) {
-    for (uint32_t k = 0; k < is.joint_count; ++k) solve_joint_position((*joints_)[island_joints_[is.first_joint + k]]);
     for (uint32_t k = 0; k < is.contact_count; ++k) {
       Contact& c = (*contacts_)[island_contacts_[is.first_contact + k]];
       Body& A = (*bodies_)[c.a];
@@ -690,6 +690,7 @@ void PhysicsWorld::solve_positions(const Island& is) {
         add_rotation(B.pose, B.inv_inertia_world * cross(rb, P));
       }
     }
+    for (uint32_t k = 0; k < is.joint_count; ++k) solve_joint_position((*joints_)[island_joints_[is.first_joint + k]]);
   }
 }
 
