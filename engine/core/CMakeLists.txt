@@ -6,4 +6,6 @@ kiln_add_module(core
     src/assert.cpp
     src/log.cpp
     src/allocator.cpp
+    src/hash.cpp
+    src/string_id.cpp
 )
