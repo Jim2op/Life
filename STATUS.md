@@ -20,7 +20,7 @@ Started and finished 2026-11-28. Commit `91257de` (code) + this status update.
 
 ### What was built
 - git repo, `.gitignore`, `.gitattributes` (LF line endings).
-- `CMakePresets.json`: `debug`, `release`, `relwithdebinfo` (Ninja + MSVC 14.51, x64-windows). Build from a VS developer shell: `. .	ools\scripts\dev-shell.ps1`.
+- `CMakePresets.json`: `debug`, `release`, `relwithdebinfo` (Ninja + MSVC 14.51, x64-windows). Build from a VS developer shell: `. .\tools\scripts\dev-shell.ps1`.
 - `vcpkg.json` + `vcpkg-configuration.json` (baseline `ba33ef1a`): sdl3, volk, vulkan-memory-allocator, imgui (docking, sdl3 + vulkan bindings), stb, ktx, basisu, cgltf, yyjson, doctest, tracy.
 - `cmake/KilnModule.cmake`: `kiln_add_module()` (static lib `kiln::<name>`, public headers in `include/kiln/<name>/`, Tracy linked, `CLIENT_ONLY` modules skipped when `KILN_HEADLESS=ON`). Runtime flags: `/W4 /WX /permissive- /EHs-c- /GR-`, `_HAS_EXCEPTIONS=0`. Tests opt back into `/EHsc`.
 - `kiln::core` (headless-safe): version, `CommandLine` (non-allocating argv parser).
@@ -41,6 +41,8 @@ Started and finished 2026-11-28. Commit `91257de` (code) + this status update.
 - Release and relwithdebinfo presets are defined but only `debug` was built at M0.
 - `KILN_HEADLESS=ON` is wired but not built at M0 (no headless app exists yet).
 
-### Plan changes recorded before M0
-- Body slider catalogue (dev-only sliders; players shape by dragging regions + presets, inZOI as the UX reference). Accessories: glasses, head coverings (hijab), prosthetics, piercings and earrings. These are in sub-plan 01 §4 and M8/M11/M12, approved by the user.
+### Plan changes recorded during M0
+- Body slider catalogue (dev-only sliders; players shape by dragging regions + presets, inZOI as the UX reference). Accessories: glasses, head coverings (hijab), prosthetics, piercings and earrings. These are in sub-plan 01 §4 and M8/M11/M12, requested by the user.
+- Secondary motion: jiggle (new M7b), GPU hair simulation (M10), life layer with breathing, idle and blinks (M5), with budgets in §6. Requested by the user.
+- New rule in `CLAUDE.md`: every asset's source is recorded in `data/source/LICENSES.md`, including generated assets.
 - Project root corrected to `C:\Games\Life` in the plans.
