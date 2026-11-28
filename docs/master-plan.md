@@ -94,6 +94,7 @@ Performance is a **feature with tests**, not a final pass. Every system ships wi
 - **Dedicated server:** Linux x64 (primary, for hosting) and Windows x64.
 - Compilers: MSVC on Windows, GCC 13+ / Clang 17+ on Linux. Graphics: Vulkan only (no D3D), so one renderer serves both. Window/input/audio through SDL3 (X11 and Wayland on Linux).
 - Platform-specific code lives in `engine/platform` (or behind `#if defined(_WIN32)` with a working Linux path next to it). File paths are UTF-8 everywhere.
+- **Dependencies must work on Linux.** Never adopt a Windows-only library, SDK or tool; a Windows-only API may only be an optional backend next to a working Linux path.
 - Linux distribution format (Steam Runtime container / Flatpak / AppImage) is decided in Phase 7; until then builds run directly on a current distro.
 
 ### 3.1 Target hardware and frame rate
@@ -161,7 +162,7 @@ Graphics at this level come from two things: **renderer technology** (Claude Cod
 - The world is split into a **grid of cells** (e.g. 128 m). Cells stream in and out asynchronously by distance + travel direction (fast vehicles look further ahead).
 - **Texture streaming** by screen-space mip requirement. **Mesh streaming** by LOD.
 - **Budgets (minimum spec):** RAM ≤ 6 GB for the game (8 GB system minus about 2 GB for the OS; streaming must work within this, so the CPU never keeps copies of GPU-resident data), ≤ 12 GB on recommended (16 GB system), VRAM ≤ 7 GB (fits an 8 GB card with room for the OS/compositor), install size ≤ 120 GB. Each module reports its usage to a memory dashboard.
-- **Streaming throughput:** the city must keep up with a car at 200 km/h on an NVMe SSD (about 300–500 MB/s sustained). DirectStorage-style batched async I/O plus GPU decompression (GDeflate).
+- **Streaming throughput:** the city must keep up with a car at 200 km/h on an NVMe SSD (about 300–500 MB/s sustained). Batched async I/O behind one portable interface (io_uring on Linux; Windows IoRing, with DirectStorage only as an optional Windows backend) plus GPU decompression (GDeflate, open source, both platforms).
 - Cooked assets are GPU-ready, so they load with no CPU-side conversion. Compression uses GDeflate/zstd.
 
 ### 3.6 Network

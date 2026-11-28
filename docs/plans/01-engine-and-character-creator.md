@@ -17,7 +17,7 @@ Engine codename: **Kiln** (rename freely). Project root: `C:\Games\Life`.
 |---|---|---|
 | Language | C++20 | Industry standard for engines; RAGE is C++ |
 | Build | CMake ≥ 3.28 + Ninja, vcpkg manifest mode | Reproducible from the command line |
-| Compiler | MSVC from Visual Studio 2026 (v18, installed) as primary, clang-cl secondary | Windows 11 host |
+| Compiler | MSVC (Visual Studio 2026) on Windows; GCC 13+ and Clang 17+ on Linux | Windows and Linux are both first-class targets (master plan §3.0) |
 | Graphics API | **Vulkan 1.3** (dynamic rendering, synchronization2, descriptor indexing, buffer device address) + optional `VK_KHR_ray_query`/`acceleration_structure` and `VK_EXT_mesh_shader`, detected at startup with fallbacks | Modern, portable, debuggable with validation layers + RenderDoc. Design the RHI for ray tracing + mesh shaders from M2 so Phase 3 (GTA 6-class visuals) needs no rewrite |
 | Vulkan helpers | volk (loader), VMA (memory) | Avoid boilerplate, not abstraction |
 | Shaders | HLSL compiled with DXC → SPIR-V at build time | One language, good tooling |
