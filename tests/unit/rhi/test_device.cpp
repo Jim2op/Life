@@ -235,3 +235,69 @@ TEST_CASE("rhi: uploader fills an image and leaves it shader-readable") {
   up.shutdown();
   CHECK(d.validation_errors() == 0);
 }
+
+// ---- Bindless heap ----------------------------------------------------------------------------
+#include <kiln/rhi/bindless.h>
+
+#include <set>
+
+TEST_CASE("rhi: bindless heap creates one set, a shared layout and default samplers") {
+  GpuFixture gpu;
+  BindlessHeap heap;
+  REQUIRE(heap.init(gpu.device));
+  CHECK(heap.set() != VK_NULL_HANDLE);
+  CHECK(heap.layout() != VK_NULL_HANDLE);
+  CHECK(heap.capacity(BindlessHeap::kSampledImages) == 16384);
+  CHECK(heap.live(BindlessHeap::kSamplers) == 4);
+  CHECK(heap.default_sampler(BindlessHeap::kAnisoRepeat) == 3);
+  heap.shutdown();
+  CHECK(gpu.device.validation_errors() == 0);
+}
+
+TEST_CASE("rhi: bindless indices are unique and freed indices wait before reuse") {
+  GpuFixture gpu;
+  Device& d = gpu.device;
+  BindlessHeap heap;
+  REQUIRE(heap.init(d, 1024, 16, 64));
+  Image img;
+  REQUIRE(create_image_2d(d, 4, 4, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT, img));
+
+  std::set<BindlessIndex> seen;
+  BindlessIndex first = kInvalidBindless;
+  for (int i = 0; i < 1000; ++i) {
+    const BindlessIndex idx = heap.add_sampled_image(img.view);
+    REQUIRE(idx != kInvalidBindless);
+    REQUIRE(seen.insert(idx).second);
+    if (i == 0) first = idx;
+  }
+  CHECK(heap.live(BindlessHeap::kSampledImages) == 1000);
+
+  heap.begin_frame(10);
+  heap.remove_sampled_image(first);
+  CHECK(heap.live(BindlessHeap::kSampledImages) == 999);
+  heap.begin_frame(11);
+  CHECK(heap.add_sampled_image(img.view) != first);  // still retiring
+  heap.begin_frame(10 + BindlessHeap::kRetireFrames);
+  CHECK(heap.add_sampled_image(img.view) == first);  // recycled after kRetireFrames
+
+  const BindlessIndex storage = heap.add_storage_image(img.view);
+  CHECK(storage != kInvalidBindless);
+  heap.remove_storage_image(storage);
+
+  vkDeviceWaitIdle(d.device());
+  destroy_image(d, img);
+  heap.shutdown();
+  CHECK(d.validation_errors() == 0);
+}
+
+TEST_CASE("rhi: bindless heap reports full instead of overflowing") {
+  GpuFixture gpu;
+  BindlessHeap heap;
+  REQUIRE(heap.init(gpu.device, 8, 8, 8));
+  Image img;
+  REQUIRE(create_image_2d(gpu.device, 4, 4, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_SAMPLED_BIT, img));
+  for (int i = 0; i < 8; ++i) REQUIRE(heap.add_sampled_image(img.view) != kInvalidBindless);
+  CHECK(heap.add_sampled_image(img.view) == kInvalidBindless);
+  destroy_image(gpu.device, img);
+  heap.shutdown();
+}

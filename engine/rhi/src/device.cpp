@@ -99,6 +99,7 @@ struct RequiredFeatures {
   void set_enabled() {
     const VkPhysicalDeviceVulkan13Features keep13 = f13;
     const VkPhysicalDeviceVulkan12Features keep12 = f12;
+    const VkBool32 keep_aniso = base.features.samplerAnisotropy;
     f13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
     f12 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
     base = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
@@ -107,6 +108,7 @@ struct RequiredFeatures {
     f13.dynamicRendering = VK_TRUE;
     f13.synchronization2 = VK_TRUE;
     f13.maintenance4 = keep13.maintenance4;
+    base.features.samplerAnisotropy = keep_aniso;
     f12.descriptorIndexing = VK_TRUE;
     f12.runtimeDescriptorArray = VK_TRUE;
     f12.descriptorBindingPartiallyBound = VK_TRUE;
