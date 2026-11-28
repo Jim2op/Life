@@ -1,0 +1,107 @@
+# Getaway / Kiln: checklist
+
+One page: what's done, what needs the Vulkan SDK, what needs you, and what's left. Details and
+measurements live in [STATUS.md](../STATUS.md); the plans are [master-plan.md](master-plan.md) and
+[plans/01-engine-and-character-creator.md](plans/01-engine-and-character-creator.md).
+
+Last updated: 2026-11-28. Tests: **312 test cases**, all passing in debug, release and AddressSanitizer builds.
+
+---
+
+## ✅ Done
+
+### M0: Toolchain and project
+- [x] Git repo (private GitHub: Jim2op/Life), CMake presets, vcpkg dependencies, doctest, Tracy (on-demand)
+- [x] Sandbox app opens and closes a window; clean clone builds and passes all tests
+
+### M1: Core and math
+- [x] Asserts, logging, allocators (heap, arena, frame arena, pool), `Handle<T>`, containers (`Array`, `SmallVector`, `HashMap`)
+- [x] Hashing (FNV-1a, xxHash64), string IDs, sync + async file I/O with crash-safe saves
+- [x] SIMD math library (vectors, quaternions, matrices, transforms, bounding volumes, frustum): inverse error 9.5e-7
+- [x] Job system: lock-free work stealing, 1M jobs in 0.19 s, one worker per physical core
+
+### M2: Vulkan renderer (partly; the rest needs the SDK)
+- [x] Vulkan 1.3 device on the RTX 4060, swapchain with resize, frames in flight
+- [x] Frame graph with automatic barriers, staging uploads, bindless textures, PNG screenshots
+- [x] Fly camera with presets (`--camera face/body/profile/top`)
+
+### M3: Assets (partly; the rest needs MakeHuman and the SDK)
+- [x] Cooked formats: mesh (skin + morphs), skeleton, animation, KTX2 texture, asset index
+- [x] Cooker tool: OBJ + MakeHuman `.target` morphs, glTF meshes, PNG/JPG; only re-cooks what changed
+- [x] Streaming manager with priorities, a per-frame time budget, and hot reload
+
+### M4: ECS and scene
+- [x] Archetype ECS, transform hierarchy, system scheduler, render snapshot, fixed timestep
+- [x] 100k moving entities in 0.87 ms; bit-identical results over 1000 frames on any thread count
+
+### M5: Animation (CPU side done; GPU side needs the SDK)
+- [x] Skeletons, clips, blending, additive layers, IK, look-at, retargeting, root motion
+- [x] CPU reference skinning (linear + dual quaternion) and morph targets
+- [x] Procedural test humanoid with T-pose / idle / walk
+- [x] Life layer: breathing, weight shifts with planted feet, head drift, eye flicks, blinks (200 characters in 0.04 ms)
+
+### M6: Physics part 1 (our own engine)
+- [x] Shapes, collision (GJK/EPA, box clipping), broadphase tree, solver, islands, sleeping, CCD, queries, layers
+- [x] 20-box stack stable, no tunnelling at 50 m/s, energy never rises, bit-identical on any thread count, 1000 bodies in 2.6 ms
+
+### Cross-platform
+- [x] Windows + Linux are both first-class targets (plans, code, presets); headless server build verified on Windows
+- [x] Only Linux-compatible dependencies
+
+---
+
+## 🎮 Needs the Vulkan SDK
+
+Do these first once the SDK is installed (installer already downloaded and signature-checked; it needs your admin click).
+
+- [ ] Confirm the install (`VULKAN_SDK`, `dxc`, validation layer)
+- [ ] **M2**: zero validation errors (incl. sync validation) over 300 frames with a resize
+- [ ] **M2**: shader build step (HLSL → SPIR-V), pipelines + pipeline cache
+- [ ] **M2**: first triangle, then a glTF mesh with basic PBR (golden screenshots)
+- [ ] **M2**: bindless heap read by a real shader
+- [ ] **M3**: sandbox renders the streamed mesh with no frame over 2 ms; texture hot reload visible on screen
+- [ ] **M5**: GPU skinning (linear + dual quaternion) matching the CPU reference
+- [ ] **M5**: GPU morph targets, 50 active in < 0.5 ms
+- [ ] **M5**: golden screenshots of the T-pose and mid-walk; visual check of the 60 s idle
+- [ ] Everything visual from **M7** on (ragdoll fall sequences, skin, eyes, hair, clothing, the creator app)
+
+---
+
+## 🙋 Needs you
+
+- [ ] **Vulkan SDK** install (admin click) — unblocks everything in the section above
+- [ ] **MakeHuman / MPFB2 CC0 assets** download approval — real base mesh, morphs, skeleton, clothes (finishes M3, needed for M8+)
+- [ ] **ufbx** source files download approval (FBX import in the cooker)
+- [ ] **Poly Haven CC0 HDRIs** download approval (lighting, M9)
+- [ ] **Khronos glTF Validator** download approval (checks M12b exports; cross-platform)
+- [ ] **A Linux environment** (e.g. `wsl --install -d Ubuntu-24.04`, admin + download) — first Linux build, ThreadSanitizer run, X11/Wayland check
+- [ ] Optional installs: **RenderDoc**, **Tracy viewer**
+- [ ] Review gates later: screenshots at **M9** (skin/eyes), **M10** (hair), **M12** (creator), and one Blender import check at **M12b**
+
+---
+
+## 📋 Still to do
+
+### Phase 1 (this sub-plan)
+- [ ] **M7** Physics part 2: joints, motors, ragdoll, active ragdoll, get-up, Verlet chains *(CPU — can start now)*
+- [ ] **M7b** Jiggle physics: chest, belly, glutes, thighs, arms, cheeks; clothing support; LOD *(CPU — can start now)*
+- [ ] **M7c** Procedural reactions: every hit/push/fall different, balance + recovery steps, reflexes, body-type-dependent *(CPU — can start now)*
+- [ ] **M8** Rig builder + character DNA: skeleton spec, ~40 body sliders, face sliders, shape solver, skeleton fitter, physics proxy *(needs MakeHuman assets)*
+- [ ] **M9** Skin + eyes rendering *(needs SDK + HDRIs; review gate)*
+- [ ] **M10** Hair: strands + cards, GPU hair physics, greying *(needs SDK; review gate)*
+- [ ] **M11** Clothing + glasses, hijabs/head coverings, prosthetics, piercings/earrings *(needs MakeHuman clothes + SDK)*
+- [ ] **M12** Creator app: inZOI-style drag shaping + presets, dev-only sliders, save/share codes, photo mode *(needs SDK; review gate)*
+- [ ] **M12b** Creator **dev mode** *(new)*:
+  - [ ] Character library in `data/characters/` (save / duplicate / rename / delete)
+  - [ ] Kinds: **set player characters** and **named/template NPCs**
+  - [ ] Data-driven **roles** (`data/defs/roles.json`: cop, shopkeeper, guard, robber, …) with game defaults per role
+  - [ ] **Export with the rig**: glTF 2.0 (`.glb`/`.gltf`) with skeleton, skin weights, morphs live or baked, LOD choice, textures, clothing on/off, animations; also our cooked engine formats; batch export by role
+- [ ] **M13** Game-ready characters: LODs, baking, NPC generator (incl. "spawn 10 cops" from role templates), 200 NPCs at 60 fps, `CharacterAPI`
+
+### Later phases (each gets its own sub-plan first)
+- [ ] **Phase 2** Online core: networking, dedicated server, prediction, 32 players
+- [ ] **Phase 3** The city + next-gen rendering: streaming, ray tracing, weather, time of day
+- [ ] **Phase 4** Vehicles: car physics, damage, traffic AI
+- [ ] **Phase 5** Cops vs robbers: the first full game loop (alpha)
+- [ ] **Phase 6** Progression: persistence, shops, customisation
+- [ ] **Phase 7** Launch readiness: performance passes, anti-cheat validation, matchmaking (beta)
