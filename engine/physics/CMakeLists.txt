@@ -5,5 +5,6 @@ kiln_add_module(physics
     src/collide.cpp
     src/broadphase.cpp
     src/world.cpp
+    src/joints.cpp
   PUBLIC_DEPS kiln::core kiln::math
 )

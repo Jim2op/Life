@@ -74,7 +74,7 @@ if(NOT KILN_HEADLESS)
   add_test(NAME kiln_anim_tests COMMAND kiln_anim_tests)
 endif()
 
-add_executable(kiln_physics_tests main.cpp physics/test_physics.cpp)
+add_executable(kiln_physics_tests main.cpp physics/test_physics.cpp physics/test_joints.cpp)
 target_link_libraries(kiln_physics_tests PRIVATE kiln::physics doctest::doctest)
 target_compile_options(kiln_physics_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 /WX /utf-8 /EHsc>)
 target_compile_definitions(kiln_physics_tests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)

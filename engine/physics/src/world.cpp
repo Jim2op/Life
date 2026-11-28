@@ -2,6 +2,8 @@
 #include <kiln/core/hash.h>
 #include <kiln/physics/world.h>
 
+#include "world_internal.h"
+
 #include <tracy/Tracy.hpp>
 
 #include <algorithm>
@@ -13,69 +15,6 @@ namespace kiln::physics {
 
 using namespace math;
 
-// Bodies and contacts are cache-line aligned: islands are solved on different threads, and two
-// threads writing neighbouring structs on one 64-byte line would bounce it between cores (false
-// sharing; it made the 1000-body step swing between 2.6 and 6 ms from process to process).
-#if defined(_MSC_VER)
-#pragma warning(disable : 4324)  // padding from alignas is intended
-#endif
-
-struct alignas(64) PhysicsWorld::Body {
-  uint32_t generation = 1;
-  bool alive = false;
-  MotionType motion = MotionType::Dynamic;
-  ShapeType shape = ShapeType::Sphere;
-  float radius = 0, half_height = 0;
-  Vec3 half_extents{0, 0, 0};
-  int32_t hull = -1;
-  const TriangleMesh* mesh = nullptr;
-  Pose pose;
-  Vec3 v{0, 0, 0}, w{0, 0, 0};
-  float mass = 0, inv_mass = 0;
-  Vec3 inv_inertia_local{0, 0, 0};
-  Vec3 inertia_local{0, 0, 0};
-  Mat3 inv_inertia_world = Mat3::scale({0, 0, 0});
-  float friction = 0.6f, restitution = 0, lin_damp = 0, ang_damp = 0;
-  uint32_t layer = 0, mask = ~0u;
-  bool ccd = false, allow_sleep = true, awake = true;
-  float sleep_timer = 0;
-  float ccd_fraction = 1.0f;
-  uint32_t proxy = DynamicTree::kNull;
-  uint32_t island = ~0u;
-  uint64_t user = 0;
-  bool dynamic() const { return motion == MotionType::Dynamic; }
-};
-
-struct PhysicsWorld::Pair {
-  uint32_t a, b;
-  uint32_t triangle;  // ~0 unless one side is a triangle mesh
-  uint64_t key;
-  Vec3 tri[3];
-  Manifold manifold;
-  bool accumulate;
-  uint32_t first_contact, contact_count;
-};
-
-struct alignas(64) PhysicsWorld::Contact {
-  uint64_t key;
-  uint32_t a, b;
-  uint32_t feature;
-  Vec3 normal;
-  Vec3 la, lb;  // anchors in body space (position correction, persistence)
-  Vec3 ra, rb;  // world offsets from the bodies' centres
-  Vec3 t1, t2;
-  float separation;
-  float normal_mass, tangent_mass[2];
-  float normal_impulse, tangent_impulse[2];
-  float restitution_bias;
-  float friction;
-};
-
-struct PhysicsWorld::Island {
-  uint32_t first_body, body_count;
-  uint32_t first_contact, contact_count;
-};
-
 namespace {
 struct PhaseTimer {
   std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
@@ -86,10 +25,6 @@ struct PhaseTimer {
     return ms;
   }
 };
-Mat3 world_inv_inertia(const Quat& q, Vec3 inv_local) {
-  const Mat3 r = Mat3::from_quat(q);
-  return r * Mat3::scale(inv_local) * transpose(r);
-}
 // Islands per job: about 4 jobs per thread, so many tiny islands don't drown in job overhead.
 // Results don't depend on the batch size (islands are independent).
 uint32_t island_batch(uint32_t islands, const core::JobSystem* jobs) {
@@ -97,26 +32,12 @@ uint32_t island_batch(uint32_t islands, const core::JobSystem* jobs) {
   return per < 1 ? 1 : per;
 }
 uint64_t pair_key(uint32_t a, uint32_t b, uint32_t tri) { return core::hash_combine(core::hash_combine(a, b), tri); }
-void add_rotation(Pose& p, Vec3 dtheta) {  // small-angle integration q += 0.5 * (dtheta, 0) * q
-  const Quat d = Quat{dtheta.x, dtheta.y, dtheta.z, 0.0f} * p.rotation;
-  p.rotation = normalize(Quat{p.rotation.x + 0.5f * d.x, p.rotation.y + 0.5f * d.y, p.rotation.z + 0.5f * d.z,
-                              p.rotation.w + 0.5f * d.w});
-}
-template <typename T>
-core::Array<T>* new_array(core::Allocator& a) {
-  return new (a.allocate(sizeof(core::Array<T>), alignof(core::Array<T>))) core::Array<T>(a);
-}
-template <typename T>
-void delete_array(core::Allocator& a, core::Array<T>* p) {
-  using A = core::Array<T>;
-  p->~A();
-  a.deallocate(p, sizeof(A));
-}
 }  // namespace
 
 PhysicsWorld::PhysicsWorld(core::Allocator& a)
     : alloc_(&a), free_bodies_(a), hulls_(a), tree_(a), cache_index_(a), island_bodies_(a), island_contacts_(a),
-      union_parent_(a), island_of_root_(a) {
+      free_joints_(a), island_joints_(a), no_collide_(a), union_parent_(a), island_of_root_(a) {
+  joints_ = new_array<Joint>(a);
   bodies_ = new_array<Body>(a);
   pairs_ = new_array<Pair>(a);
   contacts_ = new_array<Contact>(a);
@@ -131,6 +52,7 @@ PhysicsWorld::~PhysicsWorld() {
   delete_array(*alloc_, contacts_);
   delete_array(*alloc_, previous_contacts_);
   delete_array(*alloc_, islands_);
+  delete_array(*alloc_, joints_);
 }
 
 // ---- bodies ------------------------------------------------------------------------------------
@@ -366,7 +288,7 @@ void PhysicsWorld::find_pairs() {
       if (j == i) return true;
       const Body& bj = (*bodies_)[j];
       if (bj.dynamic() && bj.awake && j < i) return true;  // the other body creates this pair
-      if (!should_collide(bi, bj)) return true;
+      if (!should_collide(bi, bj) || ignored_pair(i, j)) return true;
       const uint32_t a = i < j ? i : j, b = i < j ? j : i;
       const Body& A = (*bodies_)[a];
       const Body& B = (*bodies_)[b];
@@ -519,6 +441,21 @@ void PhysicsWorld::build_islands() {
     const uint32_t ra = find(c.a), rb = find(c.b);
     if (ra != rb) parent[ra > rb ? ra : rb] = ra < rb ? ra : rb;  // smaller index is the root
   }
+  for (Joint& j : *joints_) {
+    if (!j.alive) continue;
+    Body& A = (*bodies_)[j.a];
+    Body& B = (*bodies_)[j.b];
+    // Motor-driven joints keep their bodies awake (an active ragdoll never falls asleep mid-pose).
+    if (j.desc.motor != MotorMode::Off) {
+      if (A.dynamic()) wake_island_of(j.a);
+      if (B.dynamic()) wake_island_of(j.b);
+    }
+    if (!A.dynamic() || !B.dynamic()) continue;
+    if (A.awake && !B.awake) wake_island_of(j.b);
+    if (B.awake && !A.awake) wake_island_of(j.a);
+    const uint32_t ra = find(j.a), rb = find(j.b);
+    if (ra != rb) parent[ra > rb ? ra : rb] = ra < rb ? ra : rb;
+  }
   // Islands numbered by their smallest body; bodies and contacts grouped by counting sort.
   core::Array<uint32_t>& island_of_root = island_of_root_;
   island_of_root.resize(n);
@@ -531,7 +468,7 @@ void PhysicsWorld::build_islands() {
     const uint32_t r = find(i);
     if (island_of_root[r] == ~0u) {
       island_of_root[r] = static_cast<uint32_t>(islands_->size());
-      islands_->push_back({0, 0, 0, 0});
+      islands_->push_back({0, 0, 0, 0, 0, 0});
     }
     b.island = island_of_root[r];
     ++(*islands_)[b.island].body_count;
@@ -570,6 +507,31 @@ void PhysicsWorld::build_islands() {
     Island& is = (*islands_)[isl];
     island_contacts_[is.first_contact + is.contact_count++] = ci;
   }
+  // Joints grouped per island the same way.
+  auto joint_island = [&](const Joint& j) {
+    const uint32_t ia = (*bodies_)[j.a].island;
+    return ia != ~0u ? ia : (*bodies_)[j.b].island;
+  };
+  for (const Joint& j : *joints_) {
+    if (!j.alive) continue;
+    const uint32_t isl = joint_island(j);
+    if (isl != ~0u) ++(*islands_)[isl].joint_count;
+  }
+  offset = 0;
+  for (Island& is : *islands_) {
+    is.first_joint = offset;
+    offset += is.joint_count;
+    is.joint_count = 0;
+  }
+  island_joints_.resize(offset);
+  for (uint32_t ji = 0; ji < joints_->size(); ++ji) {
+    const Joint& j = (*joints_)[ji];
+    if (!j.alive) continue;
+    const uint32_t isl = joint_island(j);
+    if (isl == ~0u) continue;
+    Island& is = (*islands_)[isl];
+    island_joints_[is.first_joint + is.joint_count++] = ji;
+  }
   stats_.islands = static_cast<uint32_t>(islands_->size());
 }
 
@@ -585,6 +547,7 @@ void PhysicsWorld::integrate_velocities(float dt) {
 
 void PhysicsWorld::solve_island(const Island& is, float dt) {
   const float inv_dt = 1.0f / dt;
+  for (uint32_t k = 0; k < is.joint_count; ++k) prepare_joint((*joints_)[island_joints_[is.first_joint + k]], dt);
   for (uint32_t k = 0; k < is.contact_count; ++k) {  // prepare + warm start
     Contact& c = (*contacts_)[island_contacts_[is.first_contact + k]];
     Body& A = (*bodies_)[c.a];
@@ -615,6 +578,7 @@ void PhysicsWorld::solve_island(const Island& is, float dt) {
     B.w += B.inv_inertia_world * cross(c.rb, P);
   }
   for (uint32_t it = 0; it < settings_.velocity_iterations; ++it) {
+    for (uint32_t k = 0; k < is.joint_count; ++k) solve_joint_velocity((*joints_)[island_joints_[is.first_joint + k]]);
     for (uint32_t k = 0; k < is.contact_count; ++k) {
       Contact& c = (*contacts_)[island_contacts_[is.first_contact + k]];
       Body& A = (*bodies_)[c.a];
@@ -701,6 +665,7 @@ void PhysicsWorld::integrate_positions(float dt) {
 
 void PhysicsWorld::solve_positions(const Island& is) {
   for (uint32_t it = 0; it < settings_.position_iterations; ++it) {
+    for (uint32_t k = 0; k < is.joint_count; ++k) solve_joint_position((*joints_)[island_joints_[is.first_joint + k]]);
     for (uint32_t k = 0; k < is.contact_count; ++k) {
       Contact& c = (*contacts_)[island_contacts_[is.first_contact + k]];
       Body& A = (*bodies_)[c.a];

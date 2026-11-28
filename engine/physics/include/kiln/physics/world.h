@@ -51,6 +51,43 @@ struct BodyDesc {
   uint64_t user_data = 0;
 };
 
+// ---- Joints ----
+
+struct JointId {
+  uint32_t index = 0;
+  uint32_t generation = 0;
+  constexpr bool valid() const { return generation != 0; }
+};
+
+enum class JointType : uint8_t {
+  Ball,        // shared point, free rotation
+  Hinge,       // rotation about the frame X axis only, with angle limits
+  SwingTwist,  // shared point; swing of the X axis inside a cone, twist about X within limits
+  Fixed,       // no relative motion
+};
+
+enum class MotorMode : uint8_t {
+  Off,
+  Velocity,  // drive the relative angular velocity (in frame A) towards motor_velocity
+  Pose,      // drive the relative rotation (frame A -> frame B) towards motor_target (active ragdoll)
+};
+
+struct JointDesc {
+  JointType type = JointType::Ball;
+  BodyId a, b;
+  Pose frame_a;  // joint frame in body A's space; X is the twist / hinge axis
+  Pose frame_b;  // the same frame in body B's space (they coincide when the joint is satisfied)
+  float swing_limit = math::kPi;   // SwingTwist: cone half-angle of B's X axis around A's X axis
+  float twist_min = -math::kPi;    // SwingTwist twist / Hinge angle limits (radians)
+  float twist_max = math::kPi;
+  bool collide_connected = false;
+  MotorMode motor = MotorMode::Off;
+  Vec3 motor_velocity{0, 0, 0};
+  Quat motor_target = Quat::identity();
+  float motor_max_torque = 0.0f;  // N*m per axis
+  float motor_stiffness = 20.0f;  // Pose mode: 1/s, how fast the error is closed
+};
+
 struct RayHit {
   BodyId body;
   Vec3 position;
@@ -117,6 +154,14 @@ class PhysicsWorld {
   // Sweeps a sphere; returns the first hit along the path.
   bool sweep_sphere(Vec3 from, Vec3 to, float radius, uint32_t layer_mask, RayHit& hit) const;
 
+  JointId create_joint(const JointDesc& desc);
+  void destroy_joint(JointId id);
+  JointDesc& joint(JointId id);  // edit motor settings / targets between steps
+  // Current relative rotation frame A -> frame B (what Pose motors drive).
+  Quat joint_relative_rotation(JointId id) const;
+  // Distance between the two joint anchors (0 when the joint is satisfied).
+  float joint_separation(JointId id) const;
+
   void debug_draw(core::Array<DebugLine>& out) const;
   WorldStats stats() const { return stats_; }
   float kinetic_energy() const;
@@ -127,6 +172,7 @@ class PhysicsWorld {
   struct Pair;
   struct Contact;
   struct Island;
+  struct Joint;
 
   ConvexRef convex(const Body& b) const;
   math::AABB body_aabb(const Body& b) const;
@@ -143,6 +189,10 @@ class PhysicsWorld {
   void continuous(float dt);
   void update_sleep(float dt);
   void wake_island_of(uint32_t body);
+  void prepare_joint(Joint& j, float dt);
+  void solve_joint_velocity(Joint& j);
+  void solve_joint_position(Joint& j);
+  bool ignored_pair(uint32_t a, uint32_t b) const;
   bool overlap_sphere_test(uint32_t body, const ConvexRef& sphere, uint32_t layer_mask, BodyId& out) const;
 
   core::Allocator* alloc_;
@@ -158,6 +208,10 @@ class PhysicsWorld {
   core::Array<Island>* islands_ = nullptr;
   core::Array<uint32_t> island_bodies_;
   core::Array<uint32_t> island_contacts_;
+  core::Array<Joint>* joints_ = nullptr;
+  core::Array<uint32_t> free_joints_;
+  core::Array<uint32_t> island_joints_;
+  core::HashMap<uint64_t, uint32_t> no_collide_;  // body pair -> number of joints disabling it
   core::Array<uint32_t> union_parent_;    // scratch for build_islands (kept: no per-step allocation)
   core::Array<uint32_t> island_of_root_;
   WorldStats stats_;
