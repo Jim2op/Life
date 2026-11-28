@@ -5,4 +5,5 @@ kiln_add_module(core
     src/command_line.cpp
     src/assert.cpp
     src/log.cpp
+    src/allocator.cpp
 )

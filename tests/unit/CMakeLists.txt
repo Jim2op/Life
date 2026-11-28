@@ -6,6 +6,7 @@ add_executable(kiln_core_tests
   core/test_version.cpp
   core/test_command_line.cpp
   core/test_assert_log.cpp
+  core/test_allocators.cpp
 )
 target_link_libraries(kiln_core_tests PRIVATE kiln::core doctest::doctest)
 target_compile_options(kiln_core_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 /WX /utf-8 /EHsc>)
