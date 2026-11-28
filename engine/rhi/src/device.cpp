@@ -87,7 +87,7 @@ struct RequiredFeatures {
            f12.descriptorBindingPartiallyBound && f12.descriptorBindingVariableDescriptorCount &&
            f12.descriptorBindingSampledImageUpdateAfterBind && f12.descriptorBindingStorageImageUpdateAfterBind &&
            f12.descriptorBindingStorageBufferUpdateAfterBind && f12.shaderSampledImageArrayNonUniformIndexing &&
-           f12.bufferDeviceAddress && f12.timelineSemaphore && f12.scalarBlockLayout;
+           f12.bufferDeviceAddress && f12.timelineSemaphore && f12.scalarBlockLayout && base.features.shaderInt64;
   }
 
   void set_enabled() {
@@ -103,6 +103,7 @@ struct RequiredFeatures {
     f13.synchronization2 = VK_TRUE;
     f13.maintenance4 = keep13.maintenance4;
     base.features.samplerAnisotropy = keep_aniso;
+    base.features.shaderInt64 = VK_TRUE;  // 64-bit buffer device addresses in shaders
     f12.descriptorIndexing = VK_TRUE;
     f12.runtimeDescriptorArray = VK_TRUE;
     f12.descriptorBindingPartiallyBound = VK_TRUE;

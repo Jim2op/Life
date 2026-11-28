@@ -20,6 +20,9 @@ enum class Access : uint8_t {
   TransferSrc,
   TransferDst,
   Present,
+  // Initial state of a swapchain image just acquired: contents undefined, but the acquire semaphore
+  // was waited on at color-attachment output, so the first transition must chain to that stage.
+  Acquired,
 };
 
 struct AccessState {

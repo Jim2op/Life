@@ -59,6 +59,7 @@ class Device {
 
   // True when the validation layer is loaded (it may be missing if the Vulkan SDK isn't installed).
   bool validation_active() const { return validation_active_; }
+  bool debug_utils() const { return debug_utils_; }
   // Validation errors reported so far (warnings are logged but not counted).
   uint32_t validation_errors() const { return validation_errors_.load(); }
 

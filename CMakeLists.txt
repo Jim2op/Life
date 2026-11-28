@@ -45,14 +45,17 @@ endif()
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake)
 include(KilnModule)
+if(NOT KILN_HEADLESS)
+  include(KilnShaders)
+endif()
 
 enable_testing()
 
 add_subdirectory(engine)
-add_subdirectory(apps)
 if(NOT KILN_HEADLESS)
-  add_subdirectory(tools)
+  add_subdirectory(tools)  # before apps: the sandbox's golden tests run the cooker
 endif()
+add_subdirectory(apps)
 if(KILN_BUILD_TESTS)
   add_subdirectory(tests)
 endif()

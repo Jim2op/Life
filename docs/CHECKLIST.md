@@ -4,7 +4,7 @@ One page: what's done, what needs the Vulkan SDK, what needs you, and what's lef
 measurements live in [STATUS.md](../STATUS.md); the plans are [master-plan.md](master-plan.md) and
 [plans/01-engine-and-character-creator.md](plans/01-engine-and-character-creator.md).
 
-Last updated: 2026-11-28. Tests: **331 test cases**, all passing in debug, release and AddressSanitizer builds.
+Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (incl. GPU golden-image, cook and character-demo runs), all passing in debug, release and AddressSanitizer builds.
 
 ---
 
@@ -20,12 +20,20 @@ Last updated: 2026-11-28. Tests: **331 test cases**, all passing in debug, relea
 - [x] SIMD math library (vectors, quaternions, matrices, transforms, bounding volumes, frustum): inverse error 9.5e-7
 - [x] Job system: lock-free work stealing, 1M jobs in 0.19 s, one worker per physical core
 
-### M2: Vulkan renderer (partly; the rest needs the SDK)
+### M2: Vulkan renderer (done except the RenderDoc check)
 - [x] Vulkan 1.3 device on the RTX 4060, swapchain with resize, frames in flight
 - [x] Frame graph with automatic barriers, staging uploads, bindless textures, PNG screenshots
 - [x] Fly camera with presets (`--camera face/body/profile/top`)
+- [x] Vulkan SDK installed; validation + sync validation: **0 errors** over 300 frames with a resize (2 real sync bugs found and fixed)
+- [x] HLSL → SPIR-V build step (DXC), pipelines, pipeline cache on disk
+- [x] First triangle; lit glTF mesh (basic PBR) matching golden images in ctest
+- [ ] RenderDoc capture check (needs RenderDoc installed)
 
-### M3: Assets (partly; the rest needs MakeHuman and the SDK)
+### Character demo (sandbox `--scene character`)
+- [x] Mannequin (the real physics body parts) standing, shoved (keys 1–5, R), stepping, falling, getting up, kneeling
+- [x] Scripted run (`--demo-script`) in ctest with validation; sequence in `docs/screenshots/character_demo_sequence.png`
+
+### M3: Assets (partly; MakeHuman data and the SDK are now here: next is cooking the real body)
 - [x] Cooked formats: mesh (skin + morphs), skeleton, animation, KTX2 texture, asset index
 - [x] Cooker tool: OBJ + MakeHuman `.target` morphs, glTF meshes, PNG/JPG; only re-cooks what changed
 - [x] Streaming manager with priorities, a per-frame time budget, and hot reload
@@ -65,30 +73,28 @@ Last updated: 2026-11-28. Tests: **331 test cases**, all passing in debug, relea
 
 ---
 
-## 🎮 Needs the Vulkan SDK
+## 🎮 Needs the Vulkan SDK (installed 2026-11-28: these are now unblocked)
 
-Do these first once the SDK is installed (installer already downloaded and signature-checked; it needs your admin click).
-
-- [ ] Confirm the install (`VULKAN_SDK`, `dxc`, validation layer)
-- [ ] **M2**: zero validation errors (incl. sync validation) over 300 frames with a resize
-- [ ] **M2**: shader build step (HLSL → SPIR-V), pipelines + pipeline cache
-- [ ] **M2**: first triangle, then a glTF mesh with basic PBR (golden screenshots)
-- [ ] **M2**: bindless heap read by a real shader
+- [x] Confirm the install (`VULKAN_SDK`, `dxc`, validation layer)
+- [x] **M2**: zero validation errors (incl. sync validation) over 300 frames with a resize
+- [x] **M2**: shader build step (HLSL → SPIR-V), pipelines + pipeline cache
+- [x] **M2**: first triangle, then a glTF mesh with basic PBR (golden screenshots)
+- [x] **M2**: bindless heap read by a real shader
 - [ ] **M3**: sandbox renders the streamed mesh with no frame over 2 ms; texture hot reload visible on screen
 - [ ] **M5**: GPU skinning (linear + dual quaternion) matching the CPU reference
 - [ ] **M5**: GPU morph targets, 50 active in < 0.5 ms
 - [ ] **M5**: golden screenshots of the T-pose and mid-walk; visual check of the 60 s idle
-- [ ] **M7**: golden screenshot sequence of a ragdoll fall; debug-line rendering
+- [ ] **M7**: golden screenshot sequence of a limp ragdoll fall; debug-line rendering
 - [ ] **M7b**: golden frame sequence of a run cycle with jiggle
-- [ ] **M7c**: golden frame sequences of the shove, knee-drop and get-up reactions
+- [x] **M7c**: frame sequence of the reactions (character demo) — per-reaction image comparison in ctest still to do
 - [ ] Everything visual from **M8** on (skin, eyes, hair, clothing, the creator app)
 
 ---
 
 ## 🙋 Needs you
 
-- [ ] **Vulkan SDK** install (admin click) — unblocks everything in the section above
-- [ ] **MakeHuman / MPFB2 CC0 assets** download approval — real base mesh, morphs, skeleton, clothes (finishes M3, needed for M8+)
+- [x] **Vulkan SDK** install (done 2026-11-28)
+- [x] **MakeHuman / MPFB2 CC0 assets**: downloaded 2026-11-28 (base mesh, morphs, rig, eyes, teeth, skins, hair, clothes)
 - [ ] **ufbx** source files download approval (FBX import in the cooker)
 - [ ] **Poly Haven CC0 HDRIs** download approval (lighting, M9)
 - [ ] **Khronos glTF Validator** download approval (checks M11b exports; cross-platform)
@@ -102,7 +108,7 @@ Do these first once the SDK is installed (installer already downloaded and signa
 
 ### Phase 1 (this sub-plan)
 - [ ] **M7c leftovers** (later in the phase): wall/rail grab and landing rolls (need level queries), taser/knockout crumple (gameplay states), mid/far reaction LOD + crowd shove perf scenario
-- [ ] **M8** Rig builder + character DNA: skeleton spec, ~40 body sliders, face sliders, shape solver, skeleton fitter, physics proxy *(needs MakeHuman assets)*
+- [ ] **M8** Rig builder + character DNA: skeleton spec, ~40 body sliders, face sliders, shape solver, skeleton fitter, physics proxy *(MakeHuman assets downloaded: ready to start)*
 - [ ] **M9** Skin + eyes rendering *(needs SDK + HDRIs; review gate)*
 - [ ] **M10** Hair: strands + cards, GPU hair physics, greying *(needs SDK; review gate)*
 - [ ] **M11** Clothing + glasses, hijabs/head coverings, prosthetics, piercings/earrings *(needs MakeHuman clothes + SDK)*

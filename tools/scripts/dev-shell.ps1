@@ -6,4 +6,6 @@ if (-not $vs) { Write-Error "Visual Studio with the C++ workload was not found."
 $env:PATH = "$(Split-Path $vswhere);$env:PATH"  # VsDevCmd's extension scripts call vswhere by name
 Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
 Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64" | Out-Null
+# The Vulkan SDK installer sets VULKAN_SDK machine-wide; shells opened before the install miss it.
+if (-not $env:VULKAN_SDK) { $env:VULKAN_SDK = [Environment]::GetEnvironmentVariable("VULKAN_SDK", "Machine") }
 Write-Host "VS developer shell ready: $vs"

@@ -48,6 +48,20 @@ TEST_CASE("frame graph: single pass writes the swapchain then it is presented") 
   CHECK((final_b->src_access & VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT) != 0);
 }
 
+TEST_CASE("frame graph: an acquired swapchain image's first transition waits on color-attachment output") {
+  // The acquire semaphore is waited on at COLOR_ATTACHMENT_OUTPUT; the layout transition must chain
+  // to it (sync validation: WRITE_AFTER_READ against vkAcquireNextImageKHR otherwise).
+  FrameGraph g;
+  const ResourceId sc = g.import_image("swapchain", fake_image(1), VK_NULL_HANDLE, VK_FORMAT_B8G8R8A8_SRGB, {640, 480},
+                                       Access::Acquired, Access::Present);
+  g.add_pass("clear", &noop, nullptr).write(sc, Access::ColorWrite);
+  REQUIRE(g.compile(nullptr));
+  const BarrierRecord* before = find(g, 0, sc);
+  REQUIRE(before != nullptr);
+  CHECK(before->old_layout == VK_IMAGE_LAYOUT_UNDEFINED);
+  CHECK((before->src_stage & VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT) != 0);
+}
+
 TEST_CASE("frame graph: write then read inserts a write-to-read barrier with a layout change") {
   FrameGraph g;
   const ResourceId sc = g.import_image("swapchain", fake_image(1), VK_NULL_HANDLE, VK_FORMAT_B8G8R8A8_SRGB, {64, 64},
@@ -158,6 +172,9 @@ TEST_CASE("frame graph: depth attachment uses the depth aspect") {
   REQUIRE(b != nullptr);
   CHECK(b->aspect == VK_IMAGE_ASPECT_DEPTH_BIT);
   CHECK(b->new_layout == VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL);
+  // Pooled transients are reused by frames still in flight: the first use waits on prior writes.
+  CHECK(b->src_stage == VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT);
+  CHECK((b->src_access & VK_ACCESS_2_MEMORY_WRITE_BIT) != 0);
 }
 
 TEST_CASE("frame graph: reset keeps capacity so steady-state frames don't allocate") {

@@ -25,6 +25,12 @@ int key_index(SDL_Scancode sc) {
     case SDL_SCANCODE_F2: return static_cast<int>(Key::F2);
     case SDL_SCANCODE_F3: return static_cast<int>(Key::F3);
     case SDL_SCANCODE_F12: return static_cast<int>(Key::F12);
+    case SDL_SCANCODE_1: return static_cast<int>(Key::Num1);
+    case SDL_SCANCODE_2: return static_cast<int>(Key::Num2);
+    case SDL_SCANCODE_3: return static_cast<int>(Key::Num3);
+    case SDL_SCANCODE_4: return static_cast<int>(Key::Num4);
+    case SDL_SCANCODE_5: return static_cast<int>(Key::Num5);
+    case SDL_SCANCODE_R: return static_cast<int>(Key::R);
     default: return -1;
   }
 }

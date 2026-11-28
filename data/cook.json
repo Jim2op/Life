@@ -1,0 +1,3 @@
+{"assets":[
+  {"type":"mesh","source":"meshes/torus_knot.gltf","output":"meshes/torus_knot.kmesh"}
+]}

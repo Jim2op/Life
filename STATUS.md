@@ -6,32 +6,30 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 |---|---|
 | M0: Toolchain and skeleton project | **Done** (2026-11-28) |
 | M1: Core and math | **Done** (2026-11-28) |
-| M2: Vulkan RHI and the first triangle → mesh | **In progress**: everything except shaders/pipelines/meshes is built; those and the validation check wait on the Vulkan SDK |
+| M2: Vulkan RHI and the first triangle → mesh | **Done except one check**: lit glTF mesh matches its golden image, 0 validation errors (sync on) over 300 frames with a resize; only "RenderDoc capture works" is left (needs RenderDoc installed) |
 | M3: Assets, cooker and streaming | **In progress**: formats, cooker, streaming and hot reload built and tested; done-when needs MakeHuman (download approval) and mesh/texture rendering (Vulkan SDK) |
 | M4: ECS and scene | **Done** (2026-11-28) |
 | M5: Animation and skinning | **In progress**: all CPU work done and tested; GPU skinning/morphs and golden screenshots wait on the SDK |
 | M6: Physics engine, part 1 (rigid bodies) | **Done** (2026-11-28) |
 | M7: Physics part 2 (joints, ragdoll, active ragdoll) | **In progress**: all physics checks pass on every preset; only the golden screenshot sequence of a fall waits on the SDK |
 | M7b: Secondary motion (jiggle) | **In progress**: all numeric checks pass on every preset; golden run-cycle frames wait on the SDK |
-| M7c: Procedural reactions | **In progress**: all numeric checks pass; golden frame sequences of the reactions wait on the SDK |
+| M7c: Procedural reactions | **In progress**: all numeric checks pass; reactions render in the character demo; per-reaction golden comparison still to do |
 | M8–M13 | Not started (M11b = character dev tool, before M12) |
 
 ## Needs you (blocked work, do these first when possible)
 
 Everything here is waiting on something only you can do (an admin prompt, a download approval, an install). The rest of the work carries on around it.
 
-### 1. Vulkan SDK (admin install)
-The signed installer (Vulkan SDK 1.4.363.1, 289 MB, LunarG, Inc., SHA-256 `C02932BD…0A6A`) was downloaded to Claude's scratchpad; the silent install was **cancelled** before the admin prompt was approved. To finish: ask Claude to run it again and click **Yes** on the Windows admin prompt (or install from vulkan.lunarg.com yourself). Then restart the app so `VULKAN_SDK` is picked up.
-
-Then, in order:
-- [ ] Confirm the install: `VULKAN_SDK` set, `dxc.exe` and `VkLayer_khronos_validation` present.
-- [ ] Re-run all GPU tests and `sandbox --frames 300 --resize-at 150` with validation **ON**; record "zero validation errors over 300 frames including a resize" (M2 done-when).
-- [ ] Check sync validation is active (the device log says "validation ON (+sync)").
-- [ ] DXC shader build step in CMake (HLSL → SPIR-V at build time, rebuild on change).
-- [ ] Graphics pipeline creation + pipeline cache (saved to disk, reloaded on start).
-- [ ] First triangle in the sandbox + golden screenshot.
-- [ ] glTF mesh with basic PBR + golden screenshot (M2 done-when).
-- [ ] Bindless heap test with a real shader reading through it.
+### 1. Vulkan SDK: installed 2026-11-28 ✅
+Vulkan SDK 1.4.363.1 is installed (`C:\VulkanSDK\1.4.363.1`; RTX 4060, Vulkan 1.4.357, validation layer 1.4.363, dxc 1.9). The M2 items it blocked are done:
+- [x] Install confirmed: `VULKAN_SDK` set machine-wide (`tools/scripts/dev-shell.ps1` picks it up in shells opened before the install), `dxc.exe`, `VK_LAYER_KHRONOS_validation`.
+- [x] Sandbox 300 frames with a resize, validation + **sync validation ON: 0 errors** (it found 2 real sync bugs first, both fixed; see M2).
+- [x] DXC shader build step (`cmake/KilnShaders.cmake`, HLSL → SPIR-V at build time, rebuilds when a shader or shared header changes; rejects a dxc without SPIR-V support).
+- [x] Graphics/compute pipeline creation + pipeline cache saved to disk and reloaded (`rhi/pipeline.h`).
+- [x] First triangle + golden screenshot (`docs/screenshots/m2_triangle.png`).
+- [x] glTF mesh with basic PBR + golden screenshot (`docs/screenshots/m2_pbr_gltf.png`), compared automatically by ctest.
+- [x] Bindless heap read by a real shader (checker texture through `g_textures[]`).
+- [ ] RenderDoc capture works (M2 done-when): needs **RenderDoc** installed (optional install, §3).
 
 SDK work queued by later milestones (built CPU-side already; the GPU half waits for the SDK):
 - [ ] **M3**: sandbox renders the streamed cooked mesh with no frame over 2 ms; texture hot reload visible on screen.
@@ -39,12 +37,12 @@ SDK work queued by later milestones (built CPU-side already; the GPU half waits 
 - [ ] **M5**: GPU morph targets (compute, sparse deltas) checked against `apply_morphs`; **50 active morphs < 0.5 ms GPU**.
 - [ ] **M5**: golden screenshots of the T-pose and mid-walk (procedural test humanoid, then the real rig at M8).
 - [ ] **M5**: visual check of the 60 s idle capture with the life layer (the numeric checks already pass).
-- [ ] **M7**: golden screenshot sequence of a ragdoll fall (all numeric checks already pass); debug-line rendering of bodies and joints.
+- [ ] **M7**: golden screenshot sequence of a ragdoll fall: the character demo now renders falls (`docs/screenshots/character_demo_sequence.png`); still to do: a dedicated M7 limp-ragdoll drop sequence as goldens, and debug-line rendering of bodies and joints.
 - [ ] **M7b**: golden frame sequence of a run cycle with jiggle; sandbox debug view of jiggle offsets (lines).
-- [ ] **M7c**: golden frame sequences of the light/medium/heavy shove, knee drop and get-up (all numeric checks already pass); debug view of the capture point and support area.
+- [x] **M7c**: frame sequence of the light/medium/heavy shove, fall, get-up, knee drop (`docs/screenshots/character_demo_sequence.png`, from `sandbox --scene character --demo-script`). Still to do: per-reaction goldens compared in ctest (the demo runs in ctest with validation, but isn't image-compared yet) and a debug view of the capture point and support area.
 
 ### 2. Downloads that need your approval (Claude may not download files without a yes)
-- [ ] **MakeHuman / MPFB2 base assets (CC0)**: base mesh, skeleton, face/body morph targets, eyes, eyebrows, eyelashes, teeth, CC0 clothes. Needed for the M3 done-when (cook the base mesh + 50 targets) and everything after. Claude will state the exact files, source URL and size before downloading.
+- [x] **MakeHuman / MPFB2 base assets (CC0)**: approved and downloaded 2026-11-28 by `tools/scripts/fetch_makehuman.py` into `data/source/makehuman/` (git-ignored; 1,961 files, per-file SHA-256 in `MANIFEST.sha256`): MPFB2 v2.0.18 data (base mesh, 1,258 gzipped morph targets, rigs, poses, expressions, textures; ~75 MB) and the system assets pack (eyes, brows, lashes, teeth, tongue, skins, hair, proxies, clothes; 280.7 MB zip, SHA-256 `b542127a…0107`). Data only, no GPL code. Rows in `data/source/LICENSES.md`. Note for M3: targets are `.target.gz`, so the cooker needs gzip input (zlib, Linux-compatible).
 - [ ] **ufbx** (single-file FBX importer, MIT, from its official GitHub repo): approved library, but it isn't in vcpkg, so its two source files have to be downloaded and vendored (needed by `tools/cooker` for FBX sources).
 - [ ] **Poly Haven HDRIs (CC0)** for lighting presets (needed at M9; listed early).
 - [ ] **Khronos glTF Validator** (cross-platform) to check the M11b character dev tool exports.
@@ -93,14 +91,21 @@ Started 2026-11-28. Everything except the golden frame sequences is done.
 | Uniqueness: 200 hits at random points/strengths, first 1.5 s | Pass: closest pair RMS joint-quaternion distance **0.0019** (~0.22 deg per joint averaged over all 15 joints and 9 samples); threshold 1e-3 |
 | Replay with the same seed and inputs | Pass: bit-identical body poses |
 | Light shove absorbed in place | Pass: 0 steps |
-| Medium shove: 1-3 recovery steps, no fall | Pass: 1 step, 0.39 m |
+| Medium shove: 1-3 recovery steps, no fall | Pass: 2 steps, 0.80 m |
 | Heavy shove: fall with arm brace | Pass: fell, hands reached the ground ahead of the chest |
-| Leg hit drops to a knee | Pass: pelvis 0.53 m (standing 0.95 m), not fallen |
+| Leg hit drops to a knee | Pass from 4 sides: pelvis 0.55 m (standing 0.95 m), head 1.16 m (torso upright), not fallen |
 | Body type: same push, slimmest steps further than heaviest | Pass: **2.25 m vs 0.28 m** |
-| Every extreme preset stable under light/medium/heavy shoves (default, tallest, shortest, heaviest, slimmest) | Pass: light = 0 steps on all; medium = 2-3 steps, no fall on all; heavy = fall on all; max part speed 9.5 m/s, nothing below the floor, standing pose error back under 0.11 rad |
+| Every extreme preset stable under light/medium/heavy shoves (default, tallest, shortest, heaviest, slimmest) | Pass: light = 0 steps on all; medium = 2-4 steps, no fall on all; heavy = fall on all; max part speed 8.6 m/s, nothing below the floor, worst joint back within 0.15 rad |
 | Get-up from 20 random falls with no popping | Pass: worst per-frame joint change **6.2 deg** (14 face down, 6 face up) |
-| Budget: 8 simultaneous full reactions <= 1.0 ms (release) | Pass: **0.39 ms** (controllers + 128 bodies + 120 motorised joints) |
-| Golden frame sequences for each reaction | **Waiting on the SDK** |
+| Budget: 8 simultaneous full reactions <= 1.0 ms (release) | Pass: **0.42-0.45 ms** (controllers + 128 bodies + 120 motorised joints) |
+| Golden frame sequences for each reaction | Rendered: `docs/screenshots/character_demo_sequence.png`; per-reaction image comparison in ctest still to do |
+
+### M7c fixes found by the character demo (2026-11-28)
+Rendering the reactions (sandbox `--scene character`) showed four bugs the numeric tests missed; each now has a regression test:
+1. **Backward falls pivoted over the head** (feet 1.5 m up): impacts were applied in full to the struck part *and* to the body's momentum (counted twice, a ~12 m/s kick to the chest), and the controller kept dragging the pelvis away from planted feet while "stepping". Now the struck part takes a 30% local share; the fall starts as soon as the hips leave leg's reach of both feet; the fall momentum is a top-up (not doubled); knees and hips buckle into the fall (sit back / fold), the chin tucks, hands reach back on backward falls. Test: heavy falls in 8 directions, feet stay under 0.35 m.
+2. **Never got up**: braced arms pushed on the floor forever, so the body never settled. Arms and body now relax after landing; "down" when still (or after a 4 s timeout). Test: every direction reaches Down in 1.6–4.3 s.
+3. **Kneel folded onto its back** (old test only checked pelvis height): the pelvis "root drive" reset the pelvis velocity once per frame and lost inside the substeps. New engine feature **`PhysicsWorld::set_drive` (BodyDrive)**: a force/torque-limited drive toward a target pose solved in every velocity iteration (like a joint motor to the world). The kneel is now foot IK (front foot stays planted, back foot slides behind). Test: kicks from 4 sides, pelvis 0.55 m, head 1.16 m, head never dips below 0.9 m.
+4. **Leg strain after recovery steps**: feet land a little off the plan; after 0.5 s standing still the planted feet (and the pelvis target with them) drift onto the measured feet, and feet stay flat after IK. Worst joint after a medium shove: 1–8° (was up to 20°).
 
 ## M7b: Secondary motion (jiggle)
 
@@ -257,11 +262,22 @@ Started 2026-11-28 without the Vulkan SDK: everything that needs only the driver
 - **Debug camera**: fly camera (hold RMB, WASD/QE, Shift), reversed-Z infinite projection, presets `default/face/body/profile/top` for `--camera`. Platform `InputState` for keys/mouse. 8 unit tests.
 - Sandbox now renders through the frame graph with the bindless set bound; its screenshot is byte-identical to the hand-written-barrier version (`out/m2_graph.png` == `out/m2_clear.png`).
 
-### Blocked on the Vulkan SDK
-See **Needs you** at the top of this file. In short: shaders, pipelines, the triangle and glTF mesh, and the zero-validation-errors check (the 300-frame run reports 0 errors, but with validation **OFF**, so it is **not verified**).
+### With the Vulkan SDK (2026-11-28)
+- **Shader build step** (`cmake/KilnShaders.cmake`): `kiln_add_shaders(target SOURCES *.vs/ps/cs.hlsl)`, DXC → SPIR-V 1.6 (Vulkan 1.3), scalar layout, `-O3` (debug: `-Od` + source debug info for RenderDoc), warnings as errors. Prefers the Vulkan SDK's dxc (the Windows SDK's one, often first on PATH, has no SPIR-V) and checks for SPIR-V support. Linux: the SDK's or the distro's `dxc`.
+- **Pipelines** (`rhi/pipeline.h`): SPIR-V loading with validation, graphics pipelines (dynamic rendering, vertex pulling, dynamic viewport/scissor, depth reverse-Z, blend modes), compute pipelines, debug names, **pipeline cache** on disk (header checked against vendor/device/cache UUID; another GPU's file is ignored, not trusted).
+- **Shaders** (`shaders/`): first triangle; basic metal/rough PBR (GGX, height-correlated Smith, Schlick; sun + sky/ground hemisphere; ACES fit) with vertex pulling through buffer device addresses and the bindless texture array. Device now also requires `shaderInt64` (64-bit device addresses).
+- **Sandbox scenes** (`--scene clear|triangle|pbr|character`): PBR sphere grid (roughness × metal/plastic), bindless checker ground, the cooked test mesh (`--mesh`); the **character demo** (below). `--compare GOLDEN` checks a screenshot against a golden PNG (`rhi::read_png`, `compare_rgba`).
+- **Test mesh**: `tools/scripts/gen_test_mesh.py` writes a torus-knot glTF (normals + UVs, deterministic); `data/cook.json` cooks it; ctest cooks it (fixture) and renders it.
+- **Sync validation found 2 real bugs, both fixed:** (1) the swapchain image's first layout transition didn't chain to the acquire semaphore's wait stage (WRITE_AFTER_READ against `vkAcquireNextImageKHR`): new `render::Access::Acquired`; (2) pooled transient images (the depth buffer) are reused by the next frame in flight, but their first barrier waited on nothing (WRITE_AFTER_WRITE): a transient's first use now waits on prior writes (conservative ALL_COMMANDS; narrowing per pooled image is a later optimisation). Unit tests for both.
 
-### Built before the SDK
-Staging uploads, bindless descriptor heap (no shader test yet), frame graph with automatic barriers, debug camera: all done (see above).
+| Check (M2 done-when) | Result |
+|---|---|
+| Lit glTF model renders to a screenshot matching a golden image | Pass: ctest `sandbox_golden_pbr_gltf` (glTF → cooker → .kmesh → PBR) and `sandbox_golden_triangle`; tolerance: mean channel difference ≤ 1.5 and ≤ 0.5% of pixels off by more than 24. A wrong (flipped) golden was correctly reported as DIFFERENT (mean 19.7, 26% of pixels). |
+| Zero validation errors over 300 frames, including a resize | Pass: 300 frames, 1 swapchain recreation, validation + sync validation ON, **0 errors** (also 0 in the PBR, character and triangle scenes) |
+| RenderDoc capture works | **Not checked**: RenderDoc isn't installed (optional install in "Needs you") |
+| Linux | Not run yet (no Linux environment); nothing Windows-only added (SDL surface, dxc on Linux from the SDK or distro) |
+
+Golden images: `docs/screenshots/m2_triangle.png`, `docs/screenshots/m2_pbr_gltf.png` (1280×720, RTX 4060 driver). Goldens are per GPU vendor; a Linux/AMD run may need its own.
 
 ## M1: Core and math
 

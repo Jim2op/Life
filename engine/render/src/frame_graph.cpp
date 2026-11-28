@@ -40,6 +40,8 @@ AccessState state_for(Access a) {
               VK_ACCESS_2_TRANSFER_WRITE_BIT};
     case Access::Present:
       return {VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE, VK_ACCESS_2_NONE};
+    case Access::Acquired:
+      return {VK_IMAGE_LAYOUT_UNDEFINED, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_NONE, VK_ACCESS_2_NONE};
   }
   return {VK_IMAGE_LAYOUT_UNDEFINED, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE, VK_ACCESS_2_NONE};
 }
@@ -191,6 +193,12 @@ void FrameGraph::compute_barriers() {
         t.read_stages = s.stage;
         t.visible_stages = s.stage;
       }
+    } else if (!res.imported) {
+      // Transients are pooled and reused every frame (and by frames still in flight on the same
+      // queue): the first use must wait for whatever wrote the memory before (WAW on the layout
+      // transition). Conservative full dependency; narrowing it per pooled image is a later step.
+      t.write_stage = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+      t.write_access = VK_ACCESS_2_MEMORY_WRITE_BIT;
     }
     trackers[r] = t;
   }
