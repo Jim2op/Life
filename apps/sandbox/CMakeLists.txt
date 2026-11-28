@@ -1,5 +1,5 @@
 add_executable(sandbox src/main.cpp)
-target_link_libraries(sandbox PRIVATE kiln::core kiln::platform kiln::rhi)
+target_link_libraries(sandbox PRIVATE kiln::core kiln::platform kiln::rhi kiln::render)
 kiln_runtime_flags(sandbox)
 
 # Smoke test: open a hidden window, run 10 frames, exit 0.

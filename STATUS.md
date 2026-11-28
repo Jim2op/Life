@@ -6,7 +6,7 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 |---|---|
 | M0: Toolchain and skeleton project | **Done** (2026-11-28) |
 | M1: Core and math | **Done** (2026-11-28) |
-| M2: Vulkan RHI and the first triangle → mesh | **In progress**: device, swapchain, clear, screenshot done; shaders and validation blocked on the Vulkan SDK |
+| M2: Vulkan RHI and the first triangle → mesh | **In progress**: everything except shaders/pipelines/meshes is built; those and the validation check wait on the Vulkan SDK |
 | M3–M13 | Not started |
 
 ## Waiting on the Vulkan SDK
@@ -41,12 +41,17 @@ Started 2026-11-28 without the Vulkan SDK: everything that needs only the driver
 - Platform: `Window::native()`, `set_size()`, minimise tracking.
 - Sandbox: clear pass with dynamic rendering, `--screenshot`, `--resize-at`, `--no-validation`; exit code 2 if validation reports errors.
 - Tests: `kiln_rhi_tests` (headless device, buffer round trip through GPU copies, offscreen dynamic-rendering clear checked pixel by pixel, repeated create/destroy) and ctest `sandbox_300_frames_resize` (300 frames, resize at 150, screenshot). All pass in debug and release. Screenshot: `out/m2_clear.png` (960×540 after resize, expected slate colour).
+- **Frame graph** (`kiln::render`): passes declare reads/writes; the graph computes sync2 barriers and layout transitions (read-after-write visibility, write-after-read execution-only, read-after-read skipped), culls passes with unused outputs, derives transient usage flags, and allocates transients from a cache reused across frames. `reset()` keeps capacity: 10 steady-state frames make 0 heap allocations (tested). 11 unit tests, no GPU needed.
+- **Staging uploader**: persistently mapped staging buffer, chunked buffer uploads, image uploads left shader-readable. GPU tests: 3.5 MB through 1 MB of staging (4+ flushes), 256 small uploads in one submit, 256×128 image round trip.
+- **Bindless heap**: one update-after-bind set (16384 sampled images, 64 samplers, 4096 storage images on this GPU), shared pipeline layout with 128 bytes of push constants, 4 default samplers (incl. 16× anisotropic), indices reused only after 3 frames. GPU tests for uniqueness, retirement and overflow.
+- **Debug camera**: fly camera (hold RMB, WASD/QE, Shift), reversed-Z infinite projection, presets `default/face/body/profile/top` for `--camera`. Platform `InputState` for keys/mouse. 8 unit tests.
+- Sandbox now renders through the frame graph with the bindless set bound; its screenshot is byte-identical to the hand-written-barrier version (`out/m2_graph.png` == `out/m2_clear.png`).
 
 ### Blocked on the Vulkan SDK
 See **Waiting on the Vulkan SDK** at the top of this file. In short: shaders, pipelines, the triangle and glTF mesh, and the zero-validation-errors check (the 300-frame run reports 0 errors, but with validation **OFF**, so it is **not verified**).
 
-### Can be built before the SDK
-Staging uploads, bindless descriptor heap (without a shader test), frame graph with automatic barriers, debug camera.
+### Built before the SDK
+Staging uploads, bindless descriptor heap (no shader test yet), frame graph with automatic barriers, debug camera: all done (see above).
 
 ## M1: Core and math
 
