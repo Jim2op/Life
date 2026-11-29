@@ -1,0 +1,859 @@
+{
+ "version": 1,
+ "generated_by": "tools/scripts/gen_slider_catalogues.py",
+ "source": "MakeHuman/MPFB2 v2.0.18 targets (CC0)",
+ "sliders": [
+  {
+   "key": "height",
+   "group": "overall",
+   "name": "Height",
+   "region": "overall",
+   "symmetric": true,
+   "macro": "height"
+  },
+  {
+   "key": "fat",
+   "group": "overall",
+   "name": "Weight / fat",
+   "region": "overall",
+   "symmetric": true,
+   "macro": "weight"
+  },
+  {
+   "key": "muscle",
+   "group": "overall",
+   "name": "Muscle",
+   "region": "overall",
+   "symmetric": true,
+   "macro": "muscle"
+  },
+  {
+   "key": "proportions",
+   "group": "overall",
+   "name": "Proportions",
+   "region": "overall",
+   "symmetric": true,
+   "macro": "proportions"
+  },
+  {
+   "key": "frame",
+   "group": "overall",
+   "name": "Body frame (narrow - broad)",
+   "region": "overall",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "torso/torso-scale-horiz-decr",
+     "weight": 0.6
+    },
+    {
+     "target": "hip/hip-scale-horiz-decr",
+     "weight": 0.4
+    }
+   ],
+   "plus": [
+    {
+     "target": "torso/torso-scale-horiz-incr",
+     "weight": 0.6
+    },
+    {
+     "target": "hip/hip-scale-horiz-incr",
+     "weight": 0.4
+    }
+   ]
+  },
+  {
+   "key": "leg.length",
+   "group": "overall",
+   "name": "Leg length vs torso",
+   "region": "legs",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "legs/upperlegs-height-decr",
+     "weight": 1.0
+    },
+    {
+     "target": "legs/lowerlegs-height-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "legs/upperlegs-height-incr",
+     "weight": 1.0
+    },
+    {
+     "target": "legs/lowerlegs-height-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "neck.length",
+   "group": "upper_body",
+   "name": "Neck length",
+   "region": "neck",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "neck/measure-neck-height-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "neck/measure-neck-height-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "neck.thickness",
+   "group": "upper_body",
+   "name": "Neck thickness",
+   "region": "neck",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "neck/measure-neck-circ-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "neck/measure-neck-circ-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "shoulder.width",
+   "group": "upper_body",
+   "name": "Shoulder width",
+   "region": "shoulders",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "torso/measure-shoulder-dist-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "torso/measure-shoulder-dist-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "shoulder.muscle",
+   "group": "upper_body",
+   "name": "Shoulder muscle",
+   "region": "shoulders",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "arms/l-upperarm-shoulder-muscle-decr",
+     "weight": 1.0
+    },
+    {
+     "target": "arms/r-upperarm-shoulder-muscle-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "arms/l-upperarm-shoulder-muscle-incr",
+     "weight": 1.0
+    },
+    {
+     "target": "arms/r-upperarm-shoulder-muscle-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "torso.vshape",
+   "group": "upper_body",
+   "name": "V-shape",
+   "region": "chest",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "torso/torso-vshape-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "torso/torso-vshape-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "torso.length",
+   "group": "upper_body",
+   "name": "Torso length",
+   "region": "chest",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "torso/measure-napetowaist-dist-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "torso/measure-napetowaist-dist-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "chest.width",
+   "group": "upper_body",
+   "name": "Chest width",
+   "region": "chest",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "torso/torso-scale-horiz-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "torso/torso-scale-horiz-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "chest.depth",
+   "group": "upper_body",
+   "name": "Chest depth",
+   "region": "chest",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "torso/torso-scale-depth-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "torso/torso-scale-depth-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "pectorals",
+   "group": "upper_body",
+   "name": "Pectorals",
+   "region": "chest",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "torso/torso-muscle-pectoral-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "torso/torso-muscle-pectoral-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "chest.size",
+   "group": "upper_body",
+   "name": "Chest / breast size",
+   "region": "chest",
+   "symmetric": true,
+   "macro": "cupsize"
+  },
+  {
+   "key": "breast.firmness",
+   "group": "upper_body",
+   "name": "Breast firmness",
+   "region": "chest",
+   "symmetric": true,
+   "macro": "firmness"
+  },
+  {
+   "key": "breast.lift",
+   "group": "upper_body",
+   "name": "Breast lift",
+   "region": "chest",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "breast/breast-trans-down",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "breast/breast-trans-up",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "breast.spacing",
+   "group": "upper_body",
+   "name": "Breast spacing",
+   "region": "chest",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "breast/breast-dist-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "breast/breast-dist-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "back.width",
+   "group": "upper_body",
+   "name": "Back width",
+   "region": "back",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "torso/torso-muscle-dorsi-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "torso/torso-muscle-dorsi-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "belly.size",
+   "group": "upper_body",
+   "name": "Belly size",
+   "region": "belly",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "stomach/stomach-pregnant-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "stomach/stomach-pregnant-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "waist.width",
+   "group": "upper_body",
+   "name": "Waist width",
+   "region": "waist",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "torso/measure-waist-circ-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "torso/measure-waist-circ-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "arm.length",
+   "group": "arms",
+   "name": "Arm length",
+   "region": "arms",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "arms/measure-upperarm-length-decr",
+     "weight": 1.0
+    },
+    {
+     "target": "arms/measure-lowerarm-length-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "arms/measure-upperarm-length-incr",
+     "weight": 1.0
+    },
+    {
+     "target": "arms/measure-lowerarm-length-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "upperarm.thickness",
+   "group": "arms",
+   "name": "Upper arm thickness",
+   "region": "upper_arms",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "arms/measure-upperarm-circ-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "arms/measure-upperarm-circ-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "upperarm.muscle",
+   "group": "arms",
+   "name": "Upper arm muscle",
+   "region": "upper_arms",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "arms/l-upperarm-muscle-decr",
+     "weight": 1.0
+    },
+    {
+     "target": "arms/r-upperarm-muscle-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "arms/l-upperarm-muscle-incr",
+     "weight": 1.0
+    },
+    {
+     "target": "arms/r-upperarm-muscle-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "forearm.thickness",
+   "group": "arms",
+   "name": "Forearm thickness",
+   "region": "forearms",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "arms/l-lowerarm-fat-decr",
+     "weight": 1.0
+    },
+    {
+     "target": "arms/r-lowerarm-fat-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "arms/l-lowerarm-fat-incr",
+     "weight": 1.0
+    },
+    {
+     "target": "arms/r-lowerarm-fat-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "forearm.muscle",
+   "group": "arms",
+   "name": "Forearm muscle",
+   "region": "forearms",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "arms/l-lowerarm-muscle-decr",
+     "weight": 1.0
+    },
+    {
+     "target": "arms/r-lowerarm-muscle-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "arms/l-lowerarm-muscle-incr",
+     "weight": 1.0
+    },
+    {
+     "target": "arms/r-lowerarm-muscle-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "wrist.thickness",
+   "group": "arms",
+   "name": "Wrist thickness",
+   "region": "hands",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "hands/measure-wrist-circ-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "hands/measure-wrist-circ-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "hand.size",
+   "group": "arms",
+   "name": "Hand size",
+   "region": "hands",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "hands/l-hand-scale-decr",
+     "weight": 1.0
+    },
+    {
+     "target": "hands/r-hand-scale-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "hands/l-hand-scale-incr",
+     "weight": 1.0
+    },
+    {
+     "target": "hands/r-hand-scale-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "finger.length",
+   "group": "arms",
+   "name": "Finger length",
+   "region": "hands",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "hands/l-hand-fingers-length-decr",
+     "weight": 1.0
+    },
+    {
+     "target": "hands/r-hand-fingers-length-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "hands/l-hand-fingers-length-incr",
+     "weight": 1.0
+    },
+    {
+     "target": "hands/r-hand-fingers-length-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "hip.width",
+   "group": "lower_body",
+   "name": "Hip width",
+   "region": "hips",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "hip/hip-scale-horiz-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "hip/hip-scale-horiz-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "hip.depth",
+   "group": "lower_body",
+   "name": "Hip depth",
+   "region": "hips",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "hip/hip-scale-depth-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "hip/hip-scale-depth-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "glute.size",
+   "group": "lower_body",
+   "name": "Glute size",
+   "region": "glutes",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "buttocks/buttocks-volume-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "buttocks/buttocks-volume-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "thigh.thickness",
+   "group": "lower_body",
+   "name": "Thigh thickness",
+   "region": "thighs",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "legs/measure-thigh-circ-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "legs/measure-thigh-circ-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "thigh.muscle",
+   "group": "lower_body",
+   "name": "Thigh muscle",
+   "region": "thighs",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "legs/l-upperleg-muscle-decr",
+     "weight": 1.0
+    },
+    {
+     "target": "legs/r-upperleg-muscle-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "legs/l-upperleg-muscle-incr",
+     "weight": 1.0
+    },
+    {
+     "target": "legs/r-upperleg-muscle-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "calf.thickness",
+   "group": "lower_body",
+   "name": "Calf thickness",
+   "region": "calves",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "legs/measure-calf-circ-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "legs/measure-calf-circ-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "calf.muscle",
+   "group": "lower_body",
+   "name": "Calf muscle",
+   "region": "calves",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "legs/l-lowerleg-muscle-decr",
+     "weight": 1.0
+    },
+    {
+     "target": "legs/r-lowerleg-muscle-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "legs/l-lowerleg-muscle-incr",
+     "weight": 1.0
+    },
+    {
+     "target": "legs/r-lowerleg-muscle-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "knee.shape",
+   "group": "lower_body",
+   "name": "Knee shape",
+   "region": "knees",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "legs/measure-knee-circ-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "legs/measure-knee-circ-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "leg.valgus",
+   "group": "lower_body",
+   "name": "Knees in / out",
+   "region": "knees",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "legs/l-leg-valgus-decr",
+     "weight": 1.0
+    },
+    {
+     "target": "legs/r-leg-valgus-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "legs/l-leg-valgus-incr",
+     "weight": 1.0
+    },
+    {
+     "target": "legs/r-leg-valgus-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "ankle.thickness",
+   "group": "lower_body",
+   "name": "Ankle thickness",
+   "region": "feet",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "feet/measure-ankle-circ-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "feet/measure-ankle-circ-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "foot.size",
+   "group": "lower_body",
+   "name": "Foot size",
+   "region": "feet",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "feet/l-foot-scale-decr",
+     "weight": 1.0
+    },
+    {
+     "target": "feet/r-foot-scale-decr",
+     "weight": 1.0
+    }
+   ],
+   "plus": [
+    {
+     "target": "feet/l-foot-scale-incr",
+     "weight": 1.0
+    },
+    {
+     "target": "feet/r-foot-scale-incr",
+     "weight": 1.0
+    }
+   ]
+  },
+  {
+   "key": "head.size",
+   "group": "head_body",
+   "name": "Head size",
+   "region": "head",
+   "symmetric": true,
+   "minus": [
+    {
+     "target": "head/head-scale-vert-decr",
+     "weight": 0.3333333333333333
+    },
+    {
+     "target": "head/head-scale-horiz-decr",
+     "weight": 0.3333333333333333
+    },
+    {
+     "target": "head/head-scale-depth-decr",
+     "weight": 0.3333333333333333
+    }
+   ],
+   "plus": [
+    {
+     "target": "head/head-scale-vert-incr",
+     "weight": 0.3333333333333333
+    },
+    {
+     "target": "head/head-scale-horiz-incr",
+     "weight": 0.3333333333333333
+    },
+    {
+     "target": "head/head-scale-depth-incr",
+     "weight": 0.3333333333333333
+    }
+   ]
+  }
+ ]
+}

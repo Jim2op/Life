@@ -1,0 +1,1026 @@
+{
+ "version": 1,
+ "about": "Kiln rig contract (sub-plan 01 \u00a74 'Rig contract'). One fixed hierarchy for every human. Body shape changes joint POSITIONS only (skeleton fitter), never the hierarchy or rest orientations: every rest rotation is identity in model space, so local rest transforms are pure translations and animations retarget for free. Bump 'version' and add a migration for any change (CLAUDE.md).",
+ "space": "model space = cooked mesh space: metres, +Y up, character faces +Z, character's left = +X",
+ "placement": "'mpfb': head (or tail) point of a joint of MakeHuman/MPFB2 v2.0.18 rigs/standard/rig.<rig>.json, resolved by tools/rigbuilder to the mean of mesh/helper vertices so it follows every morph; 'lerp': between two earlier joints at t, plus an optional offset (metres at the base mesh)",
+ "flags": "twist = twist bone (shares its segment's skin weights); jiggle = soft-tissue spring bone (M7b)",
+ "joints": [
+  {
+   "name": "root",
+   "parent": "",
+   "place": {
+    "mpfb": "Root",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "pelvis",
+   "parent": "root",
+   "place": {
+    "mpfb": "pelvis",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "spine_01",
+   "parent": "pelvis",
+   "place": {
+    "mpfb": "spine_01",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "spine_02",
+   "parent": "spine_01",
+   "place": {
+    "mpfb": "spine_02",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "spine_03",
+   "parent": "spine_02",
+   "place": {
+    "mpfb": "spine_03",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "neck_01",
+   "parent": "spine_03",
+   "place": {
+    "mpfb": "neck_01",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "neck_02",
+   "parent": "neck_01",
+   "place": {
+    "lerp": [
+     "neck_01",
+     "head"
+    ],
+    "t": 0.5
+   }
+  },
+  {
+   "name": "head",
+   "parent": "neck_02",
+   "place": {
+    "mpfb": "head",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "jaw",
+   "parent": "head",
+   "place": {
+    "mpfb": "jaw",
+    "rig": "default",
+    "end": "head"
+   }
+  },
+  {
+   "name": "tongue_01",
+   "parent": "jaw",
+   "place": {
+    "mpfb": "tongue00",
+    "rig": "default",
+    "end": "head"
+   }
+  },
+  {
+   "name": "eye_l",
+   "parent": "head",
+   "place": {
+    "mpfb": "eye.L",
+    "rig": "default",
+    "end": "head"
+   }
+  },
+  {
+   "name": "eye_r",
+   "parent": "head",
+   "place": {
+    "mpfb": "eye.R",
+    "rig": "default",
+    "end": "head"
+   }
+  },
+  {
+   "name": "clavicle_l",
+   "parent": "spine_03",
+   "place": {
+    "mpfb": "clavicle_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "upperarm_l",
+   "parent": "clavicle_l",
+   "place": {
+    "mpfb": "upperarm_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "upperarm_twist_01_l",
+   "parent": "upperarm_l",
+   "place": {
+    "lerp": [
+     "upperarm_l",
+     "lowerarm_l"
+    ],
+    "t": 0.5
+   },
+   "flags": [
+    "twist"
+   ]
+  },
+  {
+   "name": "lowerarm_l",
+   "parent": "upperarm_l",
+   "place": {
+    "mpfb": "lowerarm_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "lowerarm_twist_01_l",
+   "parent": "lowerarm_l",
+   "place": {
+    "lerp": [
+     "lowerarm_l",
+     "hand_l"
+    ],
+    "t": 0.5
+   },
+   "flags": [
+    "twist"
+   ]
+  },
+  {
+   "name": "hand_l",
+   "parent": "lowerarm_l",
+   "place": {
+    "mpfb": "hand_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "thumb_01_l",
+   "parent": "hand_l",
+   "place": {
+    "mpfb": "thumb_01_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "thumb_02_l",
+   "parent": "thumb_01_l",
+   "place": {
+    "mpfb": "thumb_02_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "thumb_03_l",
+   "parent": "thumb_02_l",
+   "place": {
+    "mpfb": "thumb_03_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "index_01_l",
+   "parent": "hand_l",
+   "place": {
+    "mpfb": "index_01_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "index_02_l",
+   "parent": "index_01_l",
+   "place": {
+    "mpfb": "index_02_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "index_03_l",
+   "parent": "index_02_l",
+   "place": {
+    "mpfb": "index_03_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "middle_01_l",
+   "parent": "hand_l",
+   "place": {
+    "mpfb": "middle_01_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "middle_02_l",
+   "parent": "middle_01_l",
+   "place": {
+    "mpfb": "middle_02_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "middle_03_l",
+   "parent": "middle_02_l",
+   "place": {
+    "mpfb": "middle_03_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "ring_01_l",
+   "parent": "hand_l",
+   "place": {
+    "mpfb": "ring_01_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "ring_02_l",
+   "parent": "ring_01_l",
+   "place": {
+    "mpfb": "ring_02_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "ring_03_l",
+   "parent": "ring_02_l",
+   "place": {
+    "mpfb": "ring_03_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "pinky_01_l",
+   "parent": "hand_l",
+   "place": {
+    "mpfb": "pinky_01_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "pinky_02_l",
+   "parent": "pinky_01_l",
+   "place": {
+    "mpfb": "pinky_02_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "pinky_03_l",
+   "parent": "pinky_02_l",
+   "place": {
+    "mpfb": "pinky_03_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "clavicle_r",
+   "parent": "spine_03",
+   "place": {
+    "mpfb": "clavicle_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "upperarm_r",
+   "parent": "clavicle_r",
+   "place": {
+    "mpfb": "upperarm_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "upperarm_twist_01_r",
+   "parent": "upperarm_r",
+   "place": {
+    "lerp": [
+     "upperarm_r",
+     "lowerarm_r"
+    ],
+    "t": 0.5
+   },
+   "flags": [
+    "twist"
+   ]
+  },
+  {
+   "name": "lowerarm_r",
+   "parent": "upperarm_r",
+   "place": {
+    "mpfb": "lowerarm_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "lowerarm_twist_01_r",
+   "parent": "lowerarm_r",
+   "place": {
+    "lerp": [
+     "lowerarm_r",
+     "hand_r"
+    ],
+    "t": 0.5
+   },
+   "flags": [
+    "twist"
+   ]
+  },
+  {
+   "name": "hand_r",
+   "parent": "lowerarm_r",
+   "place": {
+    "mpfb": "hand_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "thumb_01_r",
+   "parent": "hand_r",
+   "place": {
+    "mpfb": "thumb_01_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "thumb_02_r",
+   "parent": "thumb_01_r",
+   "place": {
+    "mpfb": "thumb_02_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "thumb_03_r",
+   "parent": "thumb_02_r",
+   "place": {
+    "mpfb": "thumb_03_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "index_01_r",
+   "parent": "hand_r",
+   "place": {
+    "mpfb": "index_01_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "index_02_r",
+   "parent": "index_01_r",
+   "place": {
+    "mpfb": "index_02_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "index_03_r",
+   "parent": "index_02_r",
+   "place": {
+    "mpfb": "index_03_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "middle_01_r",
+   "parent": "hand_r",
+   "place": {
+    "mpfb": "middle_01_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "middle_02_r",
+   "parent": "middle_01_r",
+   "place": {
+    "mpfb": "middle_02_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "middle_03_r",
+   "parent": "middle_02_r",
+   "place": {
+    "mpfb": "middle_03_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "ring_01_r",
+   "parent": "hand_r",
+   "place": {
+    "mpfb": "ring_01_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "ring_02_r",
+   "parent": "ring_01_r",
+   "place": {
+    "mpfb": "ring_02_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "ring_03_r",
+   "parent": "ring_02_r",
+   "place": {
+    "mpfb": "ring_03_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "pinky_01_r",
+   "parent": "hand_r",
+   "place": {
+    "mpfb": "pinky_01_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "pinky_02_r",
+   "parent": "pinky_01_r",
+   "place": {
+    "mpfb": "pinky_02_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "pinky_03_r",
+   "parent": "pinky_02_r",
+   "place": {
+    "mpfb": "pinky_03_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "thigh_l",
+   "parent": "pelvis",
+   "place": {
+    "mpfb": "thigh_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "thigh_twist_01_l",
+   "parent": "thigh_l",
+   "place": {
+    "lerp": [
+     "thigh_l",
+     "calf_l"
+    ],
+    "t": 0.5
+   },
+   "flags": [
+    "twist"
+   ]
+  },
+  {
+   "name": "calf_l",
+   "parent": "thigh_l",
+   "place": {
+    "mpfb": "calf_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "calf_twist_01_l",
+   "parent": "calf_l",
+   "place": {
+    "lerp": [
+     "calf_l",
+     "foot_l"
+    ],
+    "t": 0.5
+   },
+   "flags": [
+    "twist"
+   ]
+  },
+  {
+   "name": "foot_l",
+   "parent": "calf_l",
+   "place": {
+    "mpfb": "foot_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "ball_l",
+   "parent": "foot_l",
+   "place": {
+    "mpfb": "ball_l",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "thigh_r",
+   "parent": "pelvis",
+   "place": {
+    "mpfb": "thigh_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "thigh_twist_01_r",
+   "parent": "thigh_r",
+   "place": {
+    "lerp": [
+     "thigh_r",
+     "calf_r"
+    ],
+    "t": 0.5
+   },
+   "flags": [
+    "twist"
+   ]
+  },
+  {
+   "name": "calf_r",
+   "parent": "thigh_r",
+   "place": {
+    "mpfb": "calf_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "calf_twist_01_r",
+   "parent": "calf_r",
+   "place": {
+    "lerp": [
+     "calf_r",
+     "foot_r"
+    ],
+    "t": 0.5
+   },
+   "flags": [
+    "twist"
+   ]
+  },
+  {
+   "name": "foot_r",
+   "parent": "calf_r",
+   "place": {
+    "mpfb": "foot_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "ball_r",
+   "parent": "foot_r",
+   "place": {
+    "mpfb": "ball_r",
+    "rig": "game_engine",
+    "end": "head"
+   }
+  },
+  {
+   "name": "breast_l",
+   "parent": "spine_03",
+   "place": {
+    "mpfb": "breast.L",
+    "rig": "default",
+    "end": "tail"
+   },
+   "flags": [
+    "jiggle"
+   ]
+  },
+  {
+   "name": "breast_r",
+   "parent": "spine_03",
+   "place": {
+    "mpfb": "breast.R",
+    "rig": "default",
+    "end": "tail"
+   },
+   "flags": [
+    "jiggle"
+   ]
+  },
+  {
+   "name": "belly",
+   "parent": "spine_01",
+   "place": {
+    "lerp": [
+     "spine_01",
+     "spine_02"
+    ],
+    "t": 0.5,
+    "offset": [
+     0,
+     0,
+     0.09
+    ]
+   },
+   "flags": [
+    "jiggle"
+   ]
+  },
+  {
+   "name": "glute_l",
+   "parent": "pelvis",
+   "place": {
+    "lerp": [
+     "pelvis",
+     "thigh_l"
+    ],
+    "t": 0.7,
+    "offset": [
+     0,
+     -0.02,
+     -0.09
+    ]
+   },
+   "flags": [
+    "jiggle"
+   ]
+  },
+  {
+   "name": "glute_r",
+   "parent": "pelvis",
+   "place": {
+    "lerp": [
+     "pelvis",
+     "thigh_r"
+    ],
+    "t": 0.7,
+    "offset": [
+     0,
+     -0.02,
+     -0.09
+    ]
+   },
+   "flags": [
+    "jiggle"
+   ]
+  },
+  {
+   "name": "thigh_jiggle_l",
+   "parent": "thigh_l",
+   "place": {
+    "lerp": [
+     "thigh_l",
+     "calf_l"
+    ],
+    "t": 0.35
+   },
+   "flags": [
+    "jiggle"
+   ]
+  },
+  {
+   "name": "upperarm_jiggle_l",
+   "parent": "upperarm_l",
+   "place": {
+    "lerp": [
+     "upperarm_l",
+     "lowerarm_l"
+    ],
+    "t": 0.4
+   },
+   "flags": [
+    "jiggle"
+   ]
+  },
+  {
+   "name": "thigh_jiggle_r",
+   "parent": "thigh_r",
+   "place": {
+    "lerp": [
+     "thigh_r",
+     "calf_r"
+    ],
+    "t": 0.35
+   },
+   "flags": [
+    "jiggle"
+   ]
+  },
+  {
+   "name": "upperarm_jiggle_r",
+   "parent": "upperarm_r",
+   "place": {
+    "lerp": [
+     "upperarm_r",
+     "lowerarm_r"
+    ],
+    "t": 0.4
+   },
+   "flags": [
+    "jiggle"
+   ]
+  },
+  {
+   "name": "cheek_l",
+   "parent": "head",
+   "place": {
+    "lerp": [
+     "jaw",
+     "eye_l"
+    ],
+    "t": 0.55,
+    "offset": [
+     0,
+     0,
+     0.03
+    ]
+   },
+   "flags": [
+    "jiggle"
+   ]
+  },
+  {
+   "name": "cheek_r",
+   "parent": "head",
+   "place": {
+    "lerp": [
+     "jaw",
+     "eye_r"
+    ],
+    "t": 0.55,
+    "offset": [
+     0,
+     0,
+     0.03
+    ]
+   },
+   "flags": [
+    "jiggle"
+   ]
+  }
+ ],
+ "sockets": [
+  {
+   "name": "weapon_r",
+   "joint": "hand_r",
+   "offset": [
+    -0.08,
+    0,
+    0.02
+   ]
+  },
+  {
+   "name": "weapon_l",
+   "joint": "hand_l",
+   "offset": [
+    0.08,
+    0,
+    0.02
+   ]
+  },
+  {
+   "name": "back",
+   "joint": "spine_03",
+   "offset": [
+    0,
+    0,
+    -0.15
+   ]
+  },
+  {
+   "name": "holster_r",
+   "joint": "thigh_r",
+   "offset": [
+    -0.1,
+    0.05,
+    0
+   ]
+  },
+  {
+   "name": "head_attach",
+   "joint": "head",
+   "offset": [
+    0,
+    0.12,
+    0
+   ]
+  },
+  {
+   "name": "glasses",
+   "joint": "head",
+   "place": {
+    "lerp": [
+     "eye_l",
+     "eye_r"
+    ],
+    "t": 0.5,
+    "offset": [
+     0,
+     0,
+     0.02
+    ]
+   }
+  },
+  {
+   "name": "prosthetic_above_elbow_l",
+   "joint": "upperarm_l",
+   "place": {
+    "lerp": [
+     "upperarm_l",
+     "lowerarm_l"
+    ],
+    "t": 0.5
+   }
+  },
+  {
+   "name": "prosthetic_below_elbow_l",
+   "joint": "lowerarm_l",
+   "place": {
+    "lerp": [
+     "lowerarm_l",
+     "hand_l"
+    ],
+    "t": 0.4
+   }
+  },
+  {
+   "name": "prosthetic_above_knee_l",
+   "joint": "thigh_l",
+   "place": {
+    "lerp": [
+     "thigh_l",
+     "calf_l"
+    ],
+    "t": 0.5
+   }
+  },
+  {
+   "name": "prosthetic_below_knee_l",
+   "joint": "calf_l",
+   "place": {
+    "lerp": [
+     "calf_l",
+     "foot_l"
+    ],
+    "t": 0.4
+   }
+  },
+  {
+   "name": "prosthetic_above_elbow_r",
+   "joint": "upperarm_r",
+   "place": {
+    "lerp": [
+     "upperarm_r",
+     "lowerarm_r"
+    ],
+    "t": 0.5
+   }
+  },
+  {
+   "name": "prosthetic_below_elbow_r",
+   "joint": "lowerarm_r",
+   "place": {
+    "lerp": [
+     "lowerarm_r",
+     "hand_r"
+    ],
+    "t": 0.4
+   }
+  },
+  {
+   "name": "prosthetic_above_knee_r",
+   "joint": "thigh_r",
+   "place": {
+    "lerp": [
+     "thigh_r",
+     "calf_r"
+    ],
+    "t": 0.5
+   }
+  },
+  {
+   "name": "prosthetic_below_knee_r",
+   "joint": "calf_r",
+   "place": {
+    "lerp": [
+     "calf_r",
+     "foot_r"
+    ],
+    "t": 0.4
+   }
+  }
+ ],
+ "facs_shapes": [
+  "browDownLeft",
+  "browDownRight",
+  "browInnerUp",
+  "browOuterUpLeft",
+  "browOuterUpRight",
+  "cheekPuff",
+  "cheekSquintLeft",
+  "cheekSquintRight",
+  "eyeBlinkLeft",
+  "eyeBlinkRight",
+  "eyeLookDownLeft",
+  "eyeLookDownRight",
+  "eyeLookInLeft",
+  "eyeLookInRight",
+  "eyeLookOutLeft",
+  "eyeLookOutRight",
+  "eyeLookUpLeft",
+  "eyeLookUpRight",
+  "eyeSquintLeft",
+  "eyeSquintRight",
+  "eyeWideLeft",
+  "eyeWideRight",
+  "jawForward",
+  "jawLeft",
+  "jawOpen",
+  "jawRight",
+  "mouthClose",
+  "mouthDimpleLeft",
+  "mouthDimpleRight",
+  "mouthFrownLeft",
+  "mouthFrownRight",
+  "mouthFunnel",
+  "mouthLeft",
+  "mouthLowerDownLeft",
+  "mouthLowerDownRight",
+  "mouthPressLeft",
+  "mouthPressRight",
+  "mouthPucker",
+  "mouthRight",
+  "mouthRollLower",
+  "mouthRollUpper",
+  "mouthShrugLower",
+  "mouthShrugUpper",
+  "mouthSmileLeft",
+  "mouthSmileRight",
+  "mouthStretchLeft",
+  "mouthStretchRight",
+  "mouthUpperUpLeft",
+  "mouthUpperUpRight",
+  "noseSneerLeft",
+  "noseSneerRight",
+  "tongueOut"
+ ],
+ "facs_note": "52 ARKit-compatible expression shape names (M8 FACS rig); MakeHuman expression units are the starting point"
+}

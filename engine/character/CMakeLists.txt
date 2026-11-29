@@ -8,6 +8,7 @@ kiln_add_module(character
     src/jiggle.cpp
     src/reaction.cpp
     src/dna.cpp
+    src/catalogue.cpp
   PUBLIC_DEPS kiln::core kiln::math kiln::anim kiln::physics
   DEPS yyjson::yyjson
 )
