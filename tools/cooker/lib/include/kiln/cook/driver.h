@@ -31,7 +31,10 @@ struct CookStats {
 // { "assets": [
 //   { "type": "mesh", "source": "makehuman/base.obj", "output": "characters/base/body.kmesh",
 //     "scale": 0.1, "targets": ["makehuman/targets/nose.target"], "targets_dir": "makehuman/targets" },
-//   { "type": "texture", "source": "skin/albedo.png", "output": "skin/albedo.ktex", "kind": "color" } ] }
+//   { "type": "texture", "source": "skin/albedo.png", "output": "skin/albedo.ktex", "kind": "color" },
+//   { "type": "rig", "source": "makehuman/base.obj", "output": "characters/base/body.krig", "scale": 0.1,
+//     "spec": "../specs/skeleton_spec.json", "rigs_dir": "makehuman/rigs/standard", "targets_dir": [...] } ] }
+// "targets_dir" takes one folder or a list. Rig entries track the spec and every rig.*.json too.
 CookStats run_cook(const CookOptions& options);
 
 }  // namespace kiln::cook

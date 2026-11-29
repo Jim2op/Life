@@ -10,6 +10,13 @@ using namespace math;
 
 Skeleton::Skeleton(core::Allocator& a) : parents_(a), names_(a), rest_(a), inverse_bind_(a) {}
 
+void Skeleton::clear() {
+  parents_.clear();
+  names_.clear();
+  rest_.clear();
+  inverse_bind_.clear();
+}
+
 uint32_t Skeleton::add_joint(uint64_t name, int32_t parent, const Transform& rest) {
   KILN_ASSERT_MSG(parent < static_cast<int32_t>(parents_.size()), "parents must be added before children");
   parents_.push_back(parent);

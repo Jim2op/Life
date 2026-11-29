@@ -17,6 +17,8 @@ class Skeleton {
  public:
   explicit Skeleton(core::Allocator& allocator = core::default_allocator());
 
+  // Removes every joint (keeps capacity), so a skeleton can be refitted in place.
+  void clear();
   // Joints must be added parents-first (parent < index), as in cooked skeletons.
   uint32_t add_joint(uint64_t name, int32_t parent, const Transform& rest);
   // Copies a cooked skeleton. Inverse bind matrices come from the file.

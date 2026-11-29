@@ -12,6 +12,7 @@ enum class AssetType : uint32_t {
   Skeleton = 3,
   AnimClip = 4,
   Index = 5,  // the cooked asset registry
+  Rig = 6,    // rig landmarks: where each joint sits on the morphed body (M8 skeleton fitter)
 };
 
 const char* asset_type_name(AssetType t);

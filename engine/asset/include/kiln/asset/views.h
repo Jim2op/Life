@@ -101,6 +101,30 @@ class TextureView {
   const unsigned char* payload_ = nullptr;
 };
 
+class RigView {
+ public:
+  bool open(const void* data, size_t size, bool check_hash = true);
+  uint32_t joint_count() const { return h_->joint_count; }
+  uint32_t socket_count() const { return h_->socket_count; }
+  ArrayView<RigJoint> joints() const { return get<RigJoint>(h_->joints); }
+  ArrayView<RigSocket> sockets() const { return get<RigSocket>(h_->sockets); }
+  ArrayView<RigDelta> deltas() const { return get<RigDelta>(h_->deltas); }
+  ArrayView<uint64_t> facs() const { return get<uint64_t>(h_->facs); }
+  // NUL-terminated names in order: joints 0..n-1, then sockets.
+  const char* joint_name(uint32_t joint) const;
+  const char* socket_name(uint32_t socket) const;
+  int32_t find_joint(uint64_t name) const;
+
+ private:
+  template <typename T>
+  ArrayView<T> get(Span s) const {
+    return {reinterpret_cast<const T*>(payload_ + s.offset), s.count};
+  }
+  const char* nth_name(uint32_t i) const;
+  const RigHeader* h_ = nullptr;
+  const unsigned char* payload_ = nullptr;
+};
+
 class IndexView {
  public:
   bool open(const void* data, size_t size, bool check_hash = true);

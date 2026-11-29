@@ -144,6 +144,52 @@ struct TextureHeader {
   Span ktx2;           // the KTX2 (Basis-supercompressed) file bytes
 };
 
+// ---- Rig landmarks (.krig) --------------------------------------------------------------------
+// Cooked from data/specs/skeleton_spec.json + the MakeHuman base mesh and targets (sub-plan 01 M8).
+// Every joint (and socket) position is a fixed linear combination of base-mesh vertices, so its
+// position on any shaped body is base + sum(morph_weight * delta): the skeleton fitter evaluates
+// that per character. Rest rotations are identity in model space (rig contract).
+inline constexpr uint32_t kRigVersion = 1;
+
+enum RigJointFlags : uint32_t { kRigTwist = 1u << 0, kRigJiggle = 1u << 1 };
+
+struct RigJoint {
+  uint64_t name;      // StringId value
+  int32_t parent;     // -1 for the root; parents precede children
+  uint32_t flags;     // RigJointFlags
+  float base[3];      // model-space position on the unmorphed base mesh (metres)
+  uint32_t first_delta;
+  uint32_t delta_count;
+  uint32_t pad;
+};
+static_assert(sizeof(RigJoint) == 40);
+
+struct RigSocket {
+  uint64_t name;  // StringId value
+  uint32_t joint; // joint it attaches to
+  float base[3];  // model-space position on the base mesh
+  uint32_t first_delta;
+  uint32_t delta_count;
+};
+static_assert(sizeof(RigSocket) == 32);
+
+struct RigDelta {
+  uint64_t morph;  // StringId of the morph target name (same names as the .kmesh morphs)
+  float d[3];      // position change at weight 1 (metres)
+  uint32_t pad;
+};
+static_assert(sizeof(RigDelta) == 24);
+
+struct RigHeader {
+  uint32_t joint_count;
+  uint32_t socket_count;
+  Span joints;     // RigJoint
+  Span sockets;    // RigSocket
+  Span deltas;     // RigDelta
+  Span name_text;  // char: joint names then socket names, NUL-separated
+  Span facs;       // uint64 StringIds of the FACS shape names, in spec order
+};
+
 // ---- Asset index (index.kidx) -----------------------------------------------------------------
 inline constexpr uint32_t kIndexVersion = 1;
 

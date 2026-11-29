@@ -18,6 +18,7 @@ const char* asset_type_name(AssetType t) {
     case AssetType::Skeleton: return "skeleton";
     case AssetType::AnimClip: return "anim";
     case AssetType::Index: return "index";
+    case AssetType::Rig: return "rig";
     default: return "unknown";
   }
 }
@@ -296,6 +297,45 @@ bool TextureView::open(const void* data, size_t size, bool check_hash) {
   h_ = h;
   payload_ = p;
   return true;
+}
+
+bool RigView::open(const void* data, size_t size, bool check_hash) {
+  const RigHeader* h = nullptr;
+  const unsigned char* p = nullptr;
+  if (!open_header(data, size, AssetType::Rig, kRigVersion, check_hash, h, p)) return false;
+  const size_t ps = static_cast<const FileHeader*>(data)->payload_size;
+  if (!span_ok(h->joints, sizeof(RigJoint), ps) || h->joints.count != h->joint_count ||
+      !span_ok(h->sockets, sizeof(RigSocket), ps) || h->sockets.count != h->socket_count ||
+      !span_ok(h->deltas, sizeof(RigDelta), ps) || !span_ok(h->name_text, 1, ps) || !span_ok(h->facs, 8, ps))
+    return false;
+  h_ = h;
+  payload_ = p;
+  const uint32_t nd = h->deltas.count;
+  for (uint32_t j = 0; j < h->joint_count; ++j) {
+    const RigJoint& rj = joints()[j];
+    if (rj.parent >= static_cast<int32_t>(j) || rj.parent < -1) return false;  // parents precede children
+    if (rj.first_delta > nd || rj.delta_count > nd - rj.first_delta) return false;
+  }
+  for (uint32_t s = 0; s < h->socket_count; ++s) {
+    const RigSocket& rs = sockets()[s];
+    if (rs.joint >= h->joint_count || rs.first_delta > nd || rs.delta_count > nd - rs.first_delta) return false;
+  }
+  return true;
+}
+
+const char* RigView::nth_name(uint32_t i) const {
+  const char* text = reinterpret_cast<const char*>(payload_ + h_->name_text.offset);
+  const char* end = text + h_->name_text.count;
+  for (uint32_t j = 0; j < i && text < end; ++j) text += std::strlen(text) + 1;
+  return text < end ? text : "";
+}
+const char* RigView::joint_name(uint32_t joint) const { return nth_name(joint); }
+const char* RigView::socket_name(uint32_t socket) const { return nth_name(h_->joint_count + socket); }
+
+int32_t RigView::find_joint(uint64_t name) const {
+  for (uint32_t j = 0; j < h_->joint_count; ++j)
+    if (joints()[j].name == name) return static_cast<int32_t>(j);
+  return -1;
 }
 
 bool IndexView::open(const void* data, size_t size, bool check_hash) {
