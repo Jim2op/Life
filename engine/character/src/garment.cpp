@@ -146,6 +146,8 @@ bool load_garments(const char* json, size_t size, const GarmentBody& body, core:
     d.thickness = num(g, "thickness", d.thickness);
     d.roughness = num(g, "roughness", d.roughness);
     d.uv_scale = num(g, "uv_scale", 1.0f);
+    d.ease = num(g, "ease", 0.0f);
+    d.drape = static_cast<uint32_t>(num(g, "drape", 0.0f));
     if (const char* m = yyjson_get_str(yyjson_obj_get(g, "modesty"))) {
       const std::string_view mv(m);
       if (mv == "always") d.modesty = Modesty::Always;
@@ -231,6 +233,12 @@ bool build_garment(const GarmentDef& def, const GarmentBody& body, GarmentMesh& 
   out.indices.clear();
   out.body_triangles.clear();
   out.offset = def.thickness + kLayerGap * static_cast<float>(def.layer);
+  out.ease = def.ease;
+  out.drape = def.drape;
+  out.canon.clear();
+  out.canon_source.clear();
+  out.adj_offset.clear();
+  out.adj.clear();
   core::Array<uint8_t> covered;
   covered.resize(nv);
   for (uint32_t v = 0; v < nv; ++v) {
@@ -309,15 +317,114 @@ bool build_garment(const GarmentDef& def, const GarmentBody& body, GarmentMesh& 
     }
     i = j;
   }
+  // Fit topology: weld shell vertices by their welded body vertex, then neighbours from the shell
+  // triangles (unique, sorted: deterministic).
+  {
+    core::Array<int32_t> canon_of_body;  // welded body vertex -> canonical id
+    canon_of_body.resize(nv);
+    for (int32_t& c : canon_of_body) c = -1;
+    out.canon.resize(out.source.size());
+    for (size_t i = 0; i < out.source.size(); ++i) {
+      if (out.lift[i] < out.offset * 0.5f) {  // hem inner vertex
+        out.canon[i] = GarmentMesh::kHem;
+        continue;
+      }
+      const uint32_t w = body.weld(out.source[i]);
+      if (canon_of_body[w] < 0) {
+        canon_of_body[w] = static_cast<int32_t>(out.canon_source.size());
+        out.canon_source.push_back(out.source[i]);
+      }
+      out.canon[i] = static_cast<uint32_t>(canon_of_body[w]);
+    }
+    core::Array<uint64_t> pairs;
+    for (size_t t = 0; t < shell_tris; ++t)
+      for (int k = 0; k < 3; ++k) {
+        const uint32_t a = out.canon[out.indices[t * 3 + static_cast<size_t>(k)]];
+        const uint32_t b = out.canon[out.indices[t * 3 + static_cast<size_t>((k + 1) % 3)]];
+        pairs.push_back((uint64_t{a} << 32) | b);
+        pairs.push_back((uint64_t{b} << 32) | a);
+      }
+    std::sort(pairs.begin(), pairs.end());
+    const uint32_t nc = static_cast<uint32_t>(out.canon_source.size());
+    out.adj_offset.resize(nc + 1);
+    uint32_t c = 0;
+    out.adj_offset[0] = 0;
+    for (size_t i = 0; i < pairs.size(); ++i) {
+      if (i > 0 && pairs[i] == pairs[i - 1]) continue;
+      const uint32_t from = static_cast<uint32_t>(pairs[i] >> 32);
+      while (c < from) out.adj_offset[++c] = static_cast<uint32_t>(out.adj.size());
+      out.adj.push_back(static_cast<uint32_t>(pairs[i]));
+    }
+    while (c < nc) out.adj_offset[++c] = static_cast<uint32_t>(out.adj.size());
+  }
   return true;
 }
 
 void fit_garment(const GarmentMesh& g, const Vec3* bp, const Vec3* bn, Vec3* op, Vec3* on) {
   ZoneScopedN("fit_garment");
+  const uint32_t nc = static_cast<uint32_t>(g.canon_source.size());
+  core::Array<Vec3> cp, tmp, cn;
+  cp.resize(nc);
+  tmp.resize(nc);
+  cn.resize(nc);
+  // 1. Lift every canonical vertex to thickness + layer gap + ease.
+  const float lift = g.offset + g.ease;
+  for (uint32_t c = 0; c < nc; ++c) cp[c] = bp[g.canon_source[c]] + bn[g.canon_source[c]] * lift;
+  // 2. Drape: Taubin smoothing (a shrink step and an inflate step per pass, so the garment keeps its
+  //    size) lets the fabric span hollows. 3. Keep it off the skin: never closer than the minimum
+  //    offset, never further than a few times its ease (so open edges don't balloon).
+  const float max_lift = g.offset + 3.0f * g.ease + 0.002f;
+  auto pass = [&](float k) {
+    for (uint32_t c = 0; c < nc; ++c) {
+      const uint32_t b = g.adj_offset[c], e = g.adj_offset[c + 1];
+      if (e == b) {
+        tmp[c] = cp[c];
+        continue;
+      }
+      Vec3 avg{0, 0, 0};
+      for (uint32_t i = b; i < e; ++i) avg += cp[g.adj[i]];
+      avg = avg / static_cast<float>(e - b);
+      tmp[c] = cp[c] + (avg - cp[c]) * k;
+    }
+    for (uint32_t c = 0; c < nc; ++c) cp[c] = tmp[c];
+  };
+  auto constrain = [&]() {
+    for (uint32_t c = 0; c < nc; ++c) {
+      const Vec3 s = bp[g.canon_source[c]], n = bn[g.canon_source[c]];
+      const float d = math::dot(cp[c] - s, n);
+      if (d < g.offset) cp[c] += n * (g.offset - d);
+      else if (d > max_lift) cp[c] -= n * (d - max_lift);
+    }
+  };
+  for (uint32_t it = 0; it < g.drape; ++it) {
+    pass(0.5f);
+    pass(-0.53f);
+    constrain();
+  }
+  constrain();
+  // 4. Normals of the draped surface (area-weighted over the shell triangles, on canonical ids).
+  for (Vec3& n : cn) n = Vec3{0, 0, 0};
+  for (size_t t = 0; t + 2 < g.indices.size(); t += 3) {
+    const uint32_t a = g.canon[g.indices[t]], b = g.canon[g.indices[t + 1]], c = g.canon[g.indices[t + 2]];
+    if (a == GarmentMesh::kHem || b == GarmentMesh::kHem || c == GarmentMesh::kHem) continue;  // hem strips
+    const Vec3 fn = math::cross(cp[b] - cp[a], cp[c] - cp[a]);
+    cn[a] += fn;
+    cn[b] += fn;
+    cn[c] += fn;
+  }
+  for (uint32_t c = 0; c < nc; ++c) cn[c] = math::normalize_or(cn[c], bn[g.canon_source[c]]);
+  // 5. Write out: shell vertices take their canonical position; a hem's inner edge sits on the skin,
+  //    so the open edge shows the fabric's real distance from the body.
   for (size_t i = 0; i < g.source.size(); ++i) {
-    const uint32_t v = g.source[i];
-    op[i] = bp[v] + bn[v] * g.lift[i];
-    on[i] = bn[v];
+    const uint32_t c = g.canon[i];
+    if (c == GarmentMesh::kHem) {
+      const uint32_t v = g.source[i];
+      op[i] = bp[v] + bn[v] * g.lift[i];
+      on[i] = bn[v];
+    } else {
+      op[i] = cp[c];
+      on[i] = cn[c];
+    }
   }
 }
 

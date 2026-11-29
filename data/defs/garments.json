@@ -30,7 +30,9 @@
    ],
    "texture": "textures/fabric_knit.ktex",
    "uv_scale": 14,
-   "modesty": "always"
+   "modesty": "always",
+   "ease": 0.002,
+   "drape": 2
   },
   {
    "id": "sports_top",
@@ -78,7 +80,9 @@
      "y_from": -0.09,
      "y_to": 0.06
     }
-   ]
+   ],
+   "ease": 0.002,
+   "drape": 3
   },
   {
    "id": "swimsuit_full",
@@ -146,7 +150,9 @@
     }
    ],
    "texture": "textures/fabric_knit.ktex",
-   "uv_scale": 14
+   "uv_scale": 14,
+   "ease": 0.0,
+   "drape": 2
   },
   {
    "id": "tank_top",
@@ -174,10 +180,20 @@
     {
      "joint": "spine_03",
      "to": 0.75
+    },
+    {
+     "joint": "clavicle_l",
+     "to": 0.45
+    },
+    {
+     "joint": "clavicle_r",
+     "to": 0.45
     }
    ],
    "texture": "textures/fabric_cotton.ktex",
-   "uv_scale": 12
+   "uv_scale": 12,
+   "ease": 0.012,
+   "drape": 10
   },
   {
    "id": "tshirt",
@@ -225,7 +241,9 @@
     }
    ],
    "texture": "textures/fabric_cotton.ktex",
-   "uv_scale": 12
+   "uv_scale": 12,
+   "ease": 0.016,
+   "drape": 12
   },
   {
    "id": "longsleeve",
@@ -279,7 +297,9 @@
     }
    ],
    "texture": "textures/fabric_cotton.ktex",
-   "uv_scale": 12
+   "uv_scale": 12,
+   "ease": 0.012,
+   "drape": 10
   },
   {
    "id": "hoodie",
@@ -333,7 +353,9 @@
     }
    ],
    "texture": "textures/fabric_wool.ktex",
-   "uv_scale": 10
+   "uv_scale": 10,
+   "ease": 0.03,
+   "drape": 18
   },
   {
    "id": "vest",
@@ -364,7 +386,9 @@
     }
    ],
    "texture": "textures/fabric_polyester.ktex",
-   "uv_scale": 10
+   "uv_scale": 10,
+   "ease": 0.025,
+   "drape": 14
   },
   {
    "id": "shorts",
@@ -394,7 +418,9 @@
     }
    ],
    "texture": "textures/fabric_denim.ktex",
-   "uv_scale": 10
+   "uv_scale": 10,
+   "ease": 0.012,
+   "drape": 8
   },
   {
    "id": "jeans",
@@ -430,7 +456,9 @@
     }
    ],
    "texture": "textures/fabric_denim.ktex",
-   "uv_scale": 10
+   "uv_scale": 10,
+   "ease": 0.01,
+   "drape": 6
   },
   {
    "id": "leggings",
@@ -466,7 +494,9 @@
     }
    ],
    "texture": "textures/fabric_sport.ktex",
-   "uv_scale": 14
+   "uv_scale": 14,
+   "ease": 0.0,
+   "drape": 2
   },
   {
    "id": "socks",
@@ -503,7 +533,9 @@
     }
    ],
    "texture": "textures/fabric_knit.ktex",
-   "uv_scale": 16
+   "uv_scale": 16,
+   "ease": 0.0,
+   "drape": 1
   },
   {
    "id": "sneakers",
@@ -540,7 +572,9 @@
     }
    ],
    "texture": "textures/fabric_polyester.ktex",
-   "uv_scale": 12
+   "uv_scale": 12,
+   "ease": 0.012,
+   "drape": 6
   }
  ]
 }

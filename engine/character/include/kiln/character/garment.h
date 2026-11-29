@@ -59,6 +59,11 @@ struct GarmentDef {
   float roughness = 0.85f;
   DnaText<64> texture;           // cooked fabric colour map (relative cooked path), tinted by `color`; empty = flat colour
   float uv_scale = 1.0f;         // fabric repeats across the body UV layout
+  // Fit (3D shape): `ease` is how far the fabric stands off the body (m) on top of thickness + layer
+  // gap; `drape` is how many smoothing passes let it span hollows (between the shoulder blades,
+  // under the chest, the small of the back) instead of following every dip of the skin.
+  float ease = 0.0f;
+  uint32_t drape = 0;
   Modesty modesty = Modesty::None;
   core::Array<GarmentRule> rules;
 };
@@ -102,12 +107,20 @@ void worn_garments(const core::Array<GarmentDef>& defs, const DnaId* requested, 
 // along the body normal (fabric surface for the shell, ~0 for the hem's inner edge).
 struct GarmentMesh {
   explicit GarmentMesh(core::Allocator& a = core::default_allocator())
-      : source(a), lift(a), indices(a), body_triangles(a) {}
+      : source(a), lift(a), indices(a), body_triangles(a), canon(a), canon_source(a), adj_offset(a), adj(a) {}
   core::Array<uint32_t> source;
   core::Array<float> lift;
   core::Array<uint32_t> indices;
   core::Array<uint32_t> body_triangles;  // body triangles this garment covers (sorted)
-  float offset = 0.0f;                   // lift of the outer surface (thickness + layer gap)
+  float offset = 0.0f;                   // minimum lift of the outer surface (thickness + layer gap)
+  float ease = 0.0f;
+  uint32_t drape = 0;
+  // Fit topology: shell vertices welded across UV seams into canonical vertices with neighbour
+  // lists (so smoothing never tears a seam). Hem inner vertices have canon = kHem.
+  static constexpr uint32_t kHem = 0xFFFFFFFFu;
+  core::Array<uint32_t> canon;         // per garment vertex
+  core::Array<uint32_t> canon_source;  // per canonical vertex: its body vertex
+  core::Array<uint32_t> adj_offset, adj;
 };
 
 // Builds the garment's mesh. Returns false when its rules cover no triangle.

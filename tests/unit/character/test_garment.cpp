@@ -123,19 +123,43 @@ TEST_CASE("garment: fitted garments sit outside the shaped skin by their offset,
   // outward), so this test doesn't need the shape pipeline.
   const uint32_t nv = f.body.vertex_count();
   std::vector<Vec3> p(nv), n(nv);
+  std::vector<uint32_t> weld(nv);
   for (uint32_t v = 0; v < nv; ++v) {
-    n[v] = f.mesh.normal(v);
-    p[v] = f.mesh.position(v) + n[v] * 0.01f;
+    p[v] = f.mesh.position(v);
+    weld[v] = f.body.weld(v);
+  }
+  // Smooth normals welded across UV seams, as the creator computes them for a shaped body.
+  smooth_normals(p.data(), nv, f.body.triangles(), f.body.triangle_count(), weld.data(), n.data());
+  for (uint32_t v = 0; v < nv; ++v) p[v] += n[v] * 0.01f;
+  // Every garment vertex stays above its skin vertex (draped garments by at least their minimum
+  // offset), and loose garments really stand off the body.
+  for (const char* id : {"jeans", "tshirt", "hoodie", "swimsuit_full"}) {
+    const GarmentDef* gd = find_garment(f.defs, id);
+    REQUIRE(gd);
+    GarmentMesh gm;
+    REQUIRE(build_garment(*gd, f.body, gm));
+    std::vector<Vec3> gp(gm.source.size()), gn(gm.source.size());
+    fit_garment(gm, p.data(), n.data(), gp.data(), gn.data());
+    float worst = 1e9f, mean = 0;
+    uint32_t shell = 0;
+    for (size_t i = 0; i < gp.size(); ++i) {
+      const float d = math::dot(gp[i] - p[gm.source[i]], n[gm.source[i]]);
+      worst = std::min(worst, d);
+      if (gm.canon[i] != GarmentMesh::kHem) {
+        CHECK(d >= gm.offset - 1e-5f);
+        mean += d;
+        ++shell;
+      }
+    }
+    mean /= static_cast<float>(shell);
+    MESSAGE(id << ": mean distance from the skin " << mean * 1000 << " mm (ease " << gd->ease * 1000 << " mm)");
+    CHECK(worst > 0.0f);
+    if (gd->ease > 0.0f) CHECK(mean > gm.offset + 0.5f * gd->ease);
   }
   const GarmentDef* d = find_garment(f.defs, "jeans");
   REQUIRE(d);
   GarmentMesh m;
   REQUIRE(build_garment(*d, f.body, m));
-  std::vector<Vec3> gp(m.source.size()), gn(m.source.size());
-  fit_garment(m, p.data(), n.data(), gp.data(), gn.data());
-  float worst = 1e9f;
-  for (size_t i = 0; i < gp.size(); ++i) worst = std::min(worst, math::dot(gp[i] - p[m.source[i]], n[m.source[i]]));
-  CHECK(worst > 0.0f);  // every garment vertex is above its skin vertex
   // Deterministic.
   GarmentMesh m2;
   REQUIRE(build_garment(*d, f.body, m2));

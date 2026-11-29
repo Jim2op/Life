@@ -111,7 +111,9 @@ Started 2026-11-29. Clothes are made procedurally in code (user decision), from 
 - **Tests** (`test_garment.cpp`): all 13 build closed shells; worn garments hide the skin under them (7,332 of 26,756 body triangles for briefs + T-shirt + sweatshirt + jeans) and the sweatshirt hides all 3,415 T-shirt faces under it; fitted garments sit outside the skin; deterministic.
 - **Finding:** "position along the bone" is unreliable around the hips (the pelvis bone runs up and back), which left gaps at the waist and groin; hip and chest rules use height bands instead.
 
-Still to do in M11: clean hems (clip triangles along the coverage boundary instead of following body triangle edges, which looks jagged), shoes with soles and loose shapes (skirt flare), glasses, head coverings, piercings (surface anchors), prosthetics, the GPU depth-test poke-through check on extreme bodies, golden shots.
+- **3D fit (2026-11-29, after the user's feedback that the clothes looked painted on):** each garment has `ease` (how far it stands off the body) and `drape` (smoothing passes, Taubin so it keeps its size, on vertices welded across UV seams), then a push-out keeps it between its minimum offset and a few times its ease. Hems now show the real gap between fabric and skin. Measured average distance from the skin: jeans 19 mm, T-shirt 24 mm, sweatshirt 43 mm, swimsuit 8 mm (tight). Tests check every shell vertex stays at least its minimum offset off the skin.
+
+Still to do in M11: fabric folds (elbows, knees, waist), tank-top straps (the clavicle rule only gives small patches), clean hems (clip triangles along the coverage boundary instead of following body triangle edges, which looks jagged), shoes with soles and loose shapes (skirt flare), glasses, head coverings, piercings (surface anchors), prosthetics, the GPU depth-test poke-through check on extreme bodies, golden shots.
 
 ## M8: Rig builder and character runtime (in progress)
 
