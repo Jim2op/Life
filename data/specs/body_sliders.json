@@ -9,7 +9,11 @@
    "name": "Height",
    "region": "overall",
    "symmetric": true,
-   "macro": "height"
+   "macro": "height",
+   "range": [
+    0.25,
+    0.69
+   ]
   },
   {
    "key": "fat",
@@ -274,7 +278,11 @@
    "name": "Chest / breast size",
    "region": "chest",
    "symmetric": true,
-   "macro": "cupsize"
+   "macro": "cupsize",
+   "range": [
+    0.2,
+    1.0
+   ]
   },
   {
    "key": "breast.firmness",
@@ -550,6 +558,10 @@
      "target": "hands/r-hand-scale-incr",
      "weight": 1.0
     }
+   ],
+   "range": [
+    -0.7,
+    1.0
    ]
   },
   {
@@ -818,6 +830,10 @@
      "target": "feet/r-foot-scale-incr",
      "weight": 1.0
     }
+   ],
+   "range": [
+    -0.6,
+    0.6
    ]
   },
   {

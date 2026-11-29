@@ -14,6 +14,8 @@
 
 namespace kiln::character {
 
+enum class SliderSet : uint8_t { Body, Face };  // which DNA list holds the value
+
 enum class MacroVar : uint8_t { None, Height, Weight, Muscle, Proportions, CupSize, Firmness, Race };
 
 struct SliderTarget {
@@ -27,9 +29,13 @@ struct SliderDef {
   DnaText<32> group;
   DnaText<64> name;
   DnaText<32> region;
+  SliderSet set = SliderSet::Body;
   bool symmetric = true;
   MacroVar macro = MacroVar::None;
   DnaText<16> race;  // for MacroVar::Race: "african" | "asian" | "caucasian"
+  // Realism limits (catalogue "range"): minus/plus sliders scale their effect to range_lo at -1
+  // and range_hi at +1; macro sliders map -1 / 0 / +1 to range_lo / 0.5 / range_hi.
+  float range_lo = -1.0f, range_hi = 1.0f;
   core::Array<SliderTarget> minus;
   core::Array<SliderTarget> plus;
 };
@@ -40,7 +46,8 @@ class SliderCatalogue {
 
   // Parses one catalogue file. Appends, so body + face can share one catalogue. Fails (and leaves
   // the catalogue unchanged) on malformed JSON, a duplicate key or a 32-bit key-hash collision.
-  bool load_json(const char* text, size_t size, const char** error = nullptr);
+  // `set` says whether the file's values live in DNA.body or DNA.face.
+  bool load_json(const char* text, size_t size, SliderSet set, const char** error = nullptr);
 
   size_t size() const { return sliders_.size(); }
   const SliderDef& operator[](size_t i) const { return sliders_[i]; }

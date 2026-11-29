@@ -22,10 +22,11 @@ bool read_text(const std::string& path, core::Blob& out) {
 }
 
 bool load(SliderCatalogue& cat, const char* rel) {
+  const SliderSet set = std::strstr(rel, "face") ? SliderSet::Face : SliderSet::Body;
   core::Blob b;
   REQUIRE(read_text(repo(rel), b));
   const char* err = nullptr;
-  const bool ok = cat.load_json(reinterpret_cast<const char*>(b.data()), b.size(), &err);
+  const bool ok = cat.load_json(reinterpret_cast<const char*>(b.data()), b.size(), set, &err);
   if (!ok) MESSAGE("catalogue error: " << std::string(err ? err : "?"));
   return ok;
 }
@@ -77,7 +78,7 @@ TEST_CASE("catalogue: a full-catalogue DNA round-trips through binary with the k
   CharacterDNA d;
   for (size_t i = 0; i < cat.size(); ++i) {
     const float v = static_cast<float>((i * 37) % 201) / 100.0f - 1.0f;
-    CharacterDNA::set(cat[i].group.view().substr(0, 5) == "face_" ? d.face : d.body, cat[i].key.view(), v);
+    CharacterDNA::set(cat[i].set == SliderSet::Face ? d.face : d.body, cat[i].key.view(), v);
   }
   core::Array<uint8_t> bin;
   REQUIRE(dna_to_binary(d, bin));

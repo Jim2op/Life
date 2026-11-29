@@ -9,6 +9,8 @@ kiln_add_module(character
     src/reaction.cpp
     src/dna.cpp
     src/catalogue.cpp
+    src/shape.cpp
+    src/body.cpp
   PUBLIC_DEPS kiln::core kiln::math kiln::anim kiln::physics
   DEPS yyjson::yyjson
 )

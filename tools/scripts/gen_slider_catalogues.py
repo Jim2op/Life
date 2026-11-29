@@ -15,6 +15,9 @@ Catalogue entry:
              max(0, -v) / max(0, v)
   macro      instead of minus/plus: a MakeHuman macro variable (height, weight, muscle, proportions,
              cupsize, firmness, race:<name>) solved by the shape solver from macro.json
+  range      optional realism limits (part of the realism clamp): for minus/plus sliders the
+             effect at -1 and +1 ([-0.6, 0.6] = 60% of the target); for macro sliders the macro value
+             at -1 and +1 (0 always maps to MakeHuman's neutral 0.5)
 
 Usage: python -I tools/scripts/gen_slider_catalogues.py
 Standard library only; Windows and Linux. Output is deterministic (sorted, fixed formatting).
@@ -42,14 +45,23 @@ def pair(key, group, name, region, minus, plus, symmetric=True):
             "minus": minus, "plus": plus}
 
 
-def macro(key, group, name, region, var):
-    return {"key": key, "group": group, "name": name, "region": region, "symmetric": True, "macro": var}
+def macro(key, group, name, region, var, rng=None):
+    e = {"key": key, "group": group, "name": name, "region": region, "symmetric": True, "macro": var}
+    if rng:
+        e["range"] = rng
+    return e
+
+
+def limit(entry, lo, hi):
+    entry["range"] = [lo, hi]
+    return entry
 
 
 # fmt: off
 BODY = [
     # Overall
-    macro("height", "overall", "Height", "overall", "height"),
+    # MakeHuman's full height range is 1.36-2.45 m (male); 0.25..0.69 keeps it to ~1.55-2.0 m.
+    macro("height", "overall", "Height", "overall", "height", [0.25, 0.69]),
     macro("fat", "overall", "Weight / fat", "overall", "weight"),
     macro("muscle", "overall", "Muscle", "overall", "muscle"),
     macro("proportions", "overall", "Proportions", "overall", "proportions"),
@@ -69,7 +81,7 @@ BODY = [
     pair("chest.width", "upper_body", "Chest width", "chest", [t("torso/torso-scale-horiz-decr")], [t("torso/torso-scale-horiz-incr")]),
     pair("chest.depth", "upper_body", "Chest depth", "chest", [t("torso/torso-scale-depth-decr")], [t("torso/torso-scale-depth-incr")]),
     pair("pectorals", "upper_body", "Pectorals", "chest", [t("torso/torso-muscle-pectoral-decr")], [t("torso/torso-muscle-pectoral-incr")]),
-    macro("chest.size", "upper_body", "Chest / breast size", "chest", "cupsize"),
+    macro("chest.size", "upper_body", "Chest / breast size", "chest", "cupsize", [0.2, 1.0]),
     macro("breast.firmness", "upper_body", "Breast firmness", "chest", "firmness"),
     pair("breast.lift", "upper_body", "Breast lift", "chest", [t("breast/breast-trans-down")], [t("breast/breast-trans-up")]),
     pair("breast.spacing", "upper_body", "Breast spacing", "chest", [t("breast/breast-dist-decr")], [t("breast/breast-dist-incr")]),
@@ -85,7 +97,7 @@ BODY = [
     pair("forearm.thickness", "arms", "Forearm thickness", "forearms", sides("arms/{s}-lowerarm-fat-decr"), sides("arms/{s}-lowerarm-fat-incr")),
     pair("forearm.muscle", "arms", "Forearm muscle", "forearms", sides("arms/{s}-lowerarm-muscle-decr"), sides("arms/{s}-lowerarm-muscle-incr")),
     pair("wrist.thickness", "arms", "Wrist thickness", "hands", [t("hands/measure-wrist-circ-decr")], [t("hands/measure-wrist-circ-incr")]),
-    pair("hand.size", "arms", "Hand size", "hands", sides("hands/{s}-hand-scale-decr"), sides("hands/{s}-hand-scale-incr")),
+    limit(pair("hand.size", "arms", "Hand size", "hands", sides("hands/{s}-hand-scale-decr"), sides("hands/{s}-hand-scale-incr")), -0.7, 1.0),
     pair("finger.length", "arms", "Finger length", "hands", sides("hands/{s}-hand-fingers-length-decr"), sides("hands/{s}-hand-fingers-length-incr")),
     # Lower body
     pair("hip.width", "lower_body", "Hip width", "hips", [t("hip/hip-scale-horiz-decr")], [t("hip/hip-scale-horiz-incr")]),
@@ -98,13 +110,31 @@ BODY = [
     pair("knee.shape", "lower_body", "Knee shape", "knees", [t("legs/measure-knee-circ-decr")], [t("legs/measure-knee-circ-incr")]),
     pair("leg.valgus", "lower_body", "Knees in / out", "knees", sides("legs/{s}-leg-valgus-decr"), sides("legs/{s}-leg-valgus-incr")),
     pair("ankle.thickness", "lower_body", "Ankle thickness", "feet", [t("feet/measure-ankle-circ-decr")], [t("feet/measure-ankle-circ-incr")]),
-    pair("foot.size", "lower_body", "Foot size", "feet", sides("feet/{s}-foot-scale-decr"), sides("feet/{s}-foot-scale-incr")),
+    limit(pair("foot.size", "lower_body", "Foot size", "feet", sides("feet/{s}-foot-scale-decr"), sides("feet/{s}-foot-scale-incr")), -0.6, 0.6),
     # Head-body
     pair("head.size", "head_body", "Head size", "head",
          [t("head/head-scale-vert-decr", 1 / 3), t("head/head-scale-horiz-decr", 1 / 3), t("head/head-scale-depth-decr", 1 / 3)],
          [t("head/head-scale-vert-incr", 1 / 3), t("head/head-scale-horiz-incr", 1 / 3), t("head/head-scale-depth-incr", 1 / 3)]),
 ]
 # fmt: on
+
+# Realism limits for face sliders (effect at -1 / +1), measured on the cooked MakeHuman body: the
+# largest strength at which the slider alone folds no triangle (both sexes, ages 18/45/90), minus a
+# 10% margin. Ears and mouth corners are tightly curled geometry that some MakeHuman targets fold
+# at full strength. Re-measure with the "safe ranges" check in tests/unit/character/test_shape_mesh.cpp
+# after changing the base mesh or targets. Body sliders keep their full range: BodyBuilder's fold
+# repair fixes their few tiny folds (groin crease, nail beds, toes).
+FACE_RANGES = {
+    "head.back_scale_depth": [-0.50, 1.00], "head.square": [-1.00, 0.60], "head.triangular": [-1.00, 0.45],
+    "eyebrows.angle_up": [-1.00, 0.65], "eyes.bag_height": [-0.65, 1.00], "eyes.height1": [-0.75, 1.00],
+    "eyes.height3": [-0.55, 1.00], "nose.flaring": [-0.75, 1.00], "nose.scale_depth": [-0.80, 1.00],
+    "mouth.lowerlip_volume": [-0.70, 1.00], "mouth.lowerlip_width": [-0.70, 0.35], "mouth.scale_horiz": [-0.65, 0.80],
+    "mouth.scale_vert": [-0.75, 1.00], "mouth.trans_forward": [-1.00, 0.80], "mouth.trans_up": [-0.80, 1.00],
+    "mouth.trans_out": [-1.00, 0.25], "cheek.trans_up": [-1.00, 0.85], "cheek.volume": [-0.55, 1.00],
+    "chin.prognathism": [-0.75, 0.65], "ears.flap": [-1.00, 0.60], "ears.lobe": [-0.70, 1.00],
+    "ears.scale": [-0.25, 1.00], "ears.scale_depth": [-0.25, 1.00], "ears.shape_triangle": [-0.15, 0.10],
+    "ears.shape_round": [-1.00, 0.35], "ears.wing": [-0.45, 0.70],
+}
 
 FACE_GROUPS = ["head", "forehead", "eyebrows", "eyes", "nose", "mouth", "cheek", "chin", "ears"]
 FACE_REGION = {"head": "head_shape", "forehead": "forehead", "eyebrows": "brows", "eyes": "eyes", "nose": "nose",
@@ -152,7 +182,11 @@ def face_catalogue():
             else:  # one-directional shape (e.g. head-oval): only the + side moves
                 entry["minus"] = []
                 entry["plus"] = [t(f"{group}/{n}") for n in sorted(cat["targets"])]
+            if key in FACE_RANGES:
+                entry["range"] = FACE_RANGES[key]
             out.append(entry)
+    missing = set(FACE_RANGES) - {e["key"] for e in out}
+    assert not missing, f"FACE_RANGES names unknown sliders: {missing}"
     for race in ("african", "asian", "caucasian"):
         out.append(macro(f"ancestry.{race}", "face_ancestry", f"Ancestry blend: {race}", "head_shape", f"race:{race}"))
     return out

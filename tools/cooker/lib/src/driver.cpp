@@ -174,7 +174,12 @@ bool parse_manifest(const CookOptions& o, std::vector<Entry>& entries, std::stri
     yyjson_val* t;
     yyjson_arr_foreach(yyjson_obj_get(a, "targets"), i2, m2, t) e.targets.push_back(yyjson_get_str(t));
     yyjson_arr_foreach(yyjson_obj_get(a, "groups"), i2, m2, t) e.groups.push_back(yyjson_get_str(t));
-    if (const char* dir = yyjson_get_str(yyjson_obj_get(a, "targets_dir"))) {
+    // "targets_dir": one folder or a list of folders, searched recursively for .target(.gz) files.
+    std::vector<std::string> dirs;
+    yyjson_val* td = yyjson_obj_get(a, "targets_dir");
+    if (yyjson_is_str(td)) dirs.push_back(yyjson_get_str(td));
+    yyjson_arr_foreach(td, i2, m2, t) if (yyjson_is_str(t)) dirs.push_back(yyjson_get_str(t));
+    for (const std::string& dir : dirs) {
       std::error_code ec;
       for (const auto& f : fs::recursive_directory_iterator(fs::path(o.source_root) / dir, ec)) {
         const std::string name = f.path().filename().string();

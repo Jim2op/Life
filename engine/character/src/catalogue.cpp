@@ -59,7 +59,7 @@ bool parse_macro(std::string_view m, SliderDef& d) {
 
 }  // namespace
 
-bool SliderCatalogue::load_json(const char* text, size_t size, const char** error) {
+bool SliderCatalogue::load_json(const char* text, size_t size, SliderSet set, const char** error) {
   auto fail = [&](const char* why) {
     if (error) *error = why;
     return false;
@@ -79,12 +79,25 @@ bool SliderCatalogue::load_json(const char* text, size_t size, const char** erro
   const char* why = nullptr;
   yyjson_arr_foreach(arr, i, n, v) {
     SliderDef d(sliders_.allocator());
+    d.set = set;
     if (!get_text(v, "key", d.key, true) || !get_text(v, "group", d.group, false) ||
         !get_text(v, "name", d.name, false) || !get_text(v, "region", d.region, false)) {
       why = "slider text field missing or too long";
       break;
     }
     if (yyjson_val* s = yyjson_obj_get(v, "symmetric")) d.symmetric = yyjson_get_bool(s);
+    if (yyjson_obj_get(v, "macro")) {
+      d.range_lo = 0.0f;
+      d.range_hi = 1.0f;
+    }
+    if (yyjson_val* r = yyjson_obj_get(v, "range")) {
+      if (yyjson_arr_size(r) != 2 || !yyjson_is_num(yyjson_arr_get(r, 0)) || !yyjson_is_num(yyjson_arr_get(r, 1))) {
+        why = "bad range";
+        break;
+      }
+      d.range_lo = static_cast<float>(yyjson_get_num(yyjson_arr_get(r, 0)));
+      d.range_hi = static_cast<float>(yyjson_get_num(yyjson_arr_get(r, 1)));
+    }
     if (yyjson_val* m = yyjson_obj_get(v, "macro")) {
       if (!yyjson_is_str(m) || !parse_macro(std::string_view(yyjson_get_str(m), yyjson_get_len(m)), d)) {
         why = "unknown macro variable";
