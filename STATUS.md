@@ -15,6 +15,7 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M7b: Secondary motion (jiggle) | **In progress**: all numeric checks pass on every preset; golden run-cycle frames wait on the SDK |
 | M7c: Procedural reactions | **In progress**: all numeric checks pass; reactions render in the character demo; per-reaction golden comparison still to do |
 | M8–M13 | Not started (M11b = character dev tool, before M12) |
+| Sub-plan 02: AI skin pipeline (S0–S4) | **Written 2026-11-29, awaiting your approval. Not started.** `docs/plans/02-ai-skin-pipeline.md` (your spec, corrected to match the project; supports M8/M9/M12) |
 
 ## Needs you (blocked work, do these first when possible)
 
@@ -40,6 +41,11 @@ SDK work queued by later milestones (built CPU-side already; the GPU half waits 
 - [ ] **M7**: golden screenshot sequence of a ragdoll fall: the character demo now renders falls (`docs/screenshots/character_demo_sequence.png`); still to do: a dedicated M7 limp-ragdoll drop sequence as goldens, and debug-line rendering of bodies and joints.
 - [ ] **M7b**: golden frame sequence of a run cycle with jiggle; sandbox debug view of jiggle offsets (lines).
 - [x] **M7c**: frame sequence of the light/medium/heavy shove, fall, get-up, knee drop (`docs/screenshots/character_demo_sequence.png`, from `sandbox --scene character --demo-script`). Still to do: per-reaction goldens compared in ctest (the demo runs in ctest with validation, but isn't image-compared yet) and a debug view of the capture point and support area.
+
+### 0. Sub-plan 02 (AI skin pipeline): needs your approval
+- [ ] **Approve `docs/plans/02-ai-skin-pipeline.md`** (written 2026-11-29 from your "AI Skin Pipeline Spec", with the corrections listed at its top). Nothing in it has started; nothing has been downloaded, installed or called.
+- [ ] Answer its open questions (Q1–Q10: ears, 4K vs 8K, fal.ai budget, androgynous set, file name clash with `02-networking.md`, master archive location, projection tool, body bases, EXR, parallel work with M8).
+- [ ] After approval, each download/install it needs (ComfyUI, model weights, Python packages, optional Blender / Blender MCP) still needs its own OK with name, source and size.
 
 ### 2. Downloads that need your approval (Claude may not download files without a yes)
 - [x] **MakeHuman / MPFB2 base assets (CC0)**: approved and downloaded 2026-11-28 by `tools/scripts/fetch_makehuman.py` into `data/source/makehuman/` (git-ignored; 1,961 files, per-file SHA-256 in `MANIFEST.sha256`): MPFB2 v2.0.18 data (base mesh, 1,258 gzipped morph targets, rigs, poses, expressions, textures; ~75 MB) and the system assets pack (eyes, brows, lashes, teeth, tongue, skins, hair, proxies, clothes; 280.7 MB zip, SHA-256 `b542127a…0107`). Data only, no GPL code. Rows in `data/source/LICENSES.md`. Note for M3: targets are `.target.gz`, so the cooker needs gzip input (zlib, Linux-compatible).

@@ -2,7 +2,8 @@
 
 One page: what's done, what needs the Vulkan SDK, what needs you, and what's left. Details and
 measurements live in [STATUS.md](../STATUS.md); the plans are [master-plan.md](master-plan.md) and
-[plans/01-engine-and-character-creator.md](plans/01-engine-and-character-creator.md).
+[plans/01-engine-and-character-creator.md](plans/01-engine-and-character-creator.md), plus the
+AI skin pipeline [plans/02-ai-skin-pipeline.md](plans/02-ai-skin-pipeline.md) (awaiting approval).
 
 Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (incl. GPU golden-image, cook and character-demo runs), all passing in debug, release and AddressSanitizer builds.
 
@@ -98,6 +99,7 @@ Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (inc
 
 - [x] **Vulkan SDK** install (done 2026-11-28)
 - [x] **MakeHuman / MPFB2 CC0 assets**: downloaded 2026-11-28 (base mesh, morphs, rig, eyes, teeth, skins, hair, clothes)
+- [ ] **Approve sub-plan 02, AI skin pipeline** ([plans/02-ai-skin-pipeline.md](plans/02-ai-skin-pipeline.md)) and answer its open questions Q1–Q10 *(written 2026-11-29, not started)*
 - [ ] **ufbx** source files download approval (FBX import in the cooker)
 - [ ] **Poly Haven CC0 HDRIs** download approval (lighting, M9)
 - [ ] **Khronos glTF Validator** download approval (checks M11b exports; cross-platform)
@@ -113,6 +115,7 @@ Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (inc
 - [ ] **M7c leftovers** (later in the phase): wall/rail grab and landing rolls (need level queries), taser/knockout crumple (gameplay states), mid/far reaction LOD + crowd shove perf scenario
 - [ ] **M8** Rig builder + character DNA: skeleton spec, ~40 body sliders, face sliders, shape solver, skeleton fitter, physics proxy *(MakeHuman assets downloaded: ready to start)*
 - [ ] **M8+ photoreal humans** (added at your request): cook-time subdivision with morph transfer (~55k verts), baked pore/wrinkle detail maps, 52-shape FACS face rig
+- [ ] **Sub-plan 02 AI skin pipeline** S0–S4 (after approval): S0 setup + procedural pore tiles/tone LUT can run early; S1 needs M8 + M9; 40 face presets by M12
 - [ ] **M9** Skin + eyes rendering *(needs SDK + HDRIs; review gate)*
 - [ ] **M10** Hair: strands + cards, GPU hair physics, greying *(needs SDK; review gate)*
 - [ ] **M11** Clothing + glasses, hijabs/head coverings, prosthetics, piercings/earrings *(needs MakeHuman clothes + SDK)*
