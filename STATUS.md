@@ -9,7 +9,7 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M2: Vulkan RHI and the first triangle → mesh | **Done except one check**: lit glTF mesh matches its golden image, 0 validation errors (sync on) over 300 frames with a resize; only "RenderDoc capture works" is left (needs RenderDoc installed) |
 | M3: Assets, cooker and streaming | **Done** (2026-11-28): real MakeHuman body + 348 morph targets cooked, re-cook is a no-op, streamed under 2 ms per frame, live texture hot reload |
 | M4: ECS and scene | **Done** (2026-11-28) |
-| M5: Animation and skinning | **In progress**: all CPU work done and tested; GPU skinning/morphs and golden screenshots wait on the SDK |
+| M5: Animation and skinning | **In progress**: CPU work done; GPU skinning (LBS + DQS) and GPU morphs done and matching the CPU (2026-11-29); golden T-pose/walk screenshots and the 60 s idle visual check still to do |
 | M6: Physics engine, part 1 (rigid bodies) | **Done** (2026-11-28) |
 | M7: Physics part 2 (joints, ragdoll, active ragdoll) | **In progress**: all physics checks pass on every preset; only the golden screenshot sequence of a fall waits on the SDK |
 | M7b: Secondary motion (jiggle) | **In progress**: all numeric checks pass on every preset; golden run-cycle frames wait on the SDK |
@@ -39,16 +39,16 @@ Vulkan SDK 1.4.363.1 is installed (`C:\VulkanSDK\1.4.363.1`; RTX 4060, Vulkan 1.
 
 SDK work queued by later milestones (built CPU-side already; the GPU half waits for the SDK):
 - [x] **M3**: sandbox renders the streamed cooked MakeHuman body with no frame over 2 ms of CPU work (worst 1.37 ms); texture hot reload visible on screen (see M3).
-- [ ] **M5**: GPU linear-blend + dual-quaternion skinning shaders, checked against the CPU reference (`anim/skinning.h`) within tolerance.
-- [ ] **M5**: GPU morph targets (compute, sparse deltas) checked against `apply_morphs`; **50 active morphs < 0.5 ms GPU**.
+- [x] **M5**: GPU linear-blend + dual-quaternion skinning (`render/skinning.h`, `shaders/skin.cs.hlsl`, compute, vertex pulling): max |GPU − CPU| 0.0004 mm (LBS) / 0.001 mm (DQS) on 20,000 vertices × 77 joints, 3 random poses; 0 validation errors (sync on).
+- [x] **M5**: GPU morph targets, stored vertex-major (each thread reads only its own vertex's deltas: no atomics, deterministic), checked against `apply_morphs` + LBS: max error 0.0004 mm; **50 active of 80 targets (383k deltas) on the 14,517-vertex body: 0.015 ms GPU** (timestamp queries, budget 0.5 ms).
 - [ ] **M5**: golden screenshots of the T-pose and mid-walk (procedural test humanoid, then the real rig at M8).
 - [ ] **M5**: visual check of the 60 s idle capture with the life layer (the numeric checks already pass).
 - [ ] **M7**: golden screenshot sequence of a ragdoll fall: the character demo now renders falls (`docs/screenshots/character_demo_sequence.png`); still to do: a dedicated M7 limp-ragdoll drop sequence as goldens, and debug-line rendering of bodies and joints.
 - [ ] **M7b**: golden frame sequence of a run cycle with jiggle; sandbox debug view of jiggle offsets (lines).
 - [x] **M7c**: frame sequence of the light/medium/heavy shove, fall, get-up, knee drop (`docs/screenshots/character_demo_sequence.png`, from `sandbox --scene character --demo-script`). Still to do: per-reaction goldens compared in ctest (the demo runs in ctest with validation, but isn't image-compared yet) and a debug view of the capture point and support area.
 
-### 0b. Your clothing models
-- [ ] When M11 starts: the **licence and source** of the models in `temp models/` (two `.glb` bikini tops so far). The asset rules need a `LICENSES.md` row before they ship. The folder is git-ignored until then.
+### 0b. Clothing (user decision 2026-11-29)
+- Clothes are made **procedurally in code** by us (our own CC0 geometry, each recorded in `LICENSES.md`), so the `.glb` models in `temp models/` aren't used. The folder stays git-ignored.
 
 ### 0a. Living world requirements: decisions needed
 - [ ] **C1** AI budget: keep the master plan's 1.0 ms critical path (allow ~3 ms total over workers, plus a server budget) or change it?

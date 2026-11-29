@@ -3,7 +3,8 @@ target_link_libraries(sandbox PRIVATE kiln::core kiln::math kiln::asset kiln::an
 kiln_runtime_flags(sandbox)
 kiln_add_shaders(sandbox SOURCES
   ${CMAKE_SOURCE_DIR}/shaders/triangle.vs.hlsl ${CMAKE_SOURCE_DIR}/shaders/triangle.ps.hlsl
-  ${CMAKE_SOURCE_DIR}/shaders/mesh.vs.hlsl ${CMAKE_SOURCE_DIR}/shaders/mesh.ps.hlsl)
+  ${CMAKE_SOURCE_DIR}/shaders/mesh.vs.hlsl ${CMAKE_SOURCE_DIR}/shaders/mesh.ps.hlsl
+  ${CMAKE_SOURCE_DIR}/shaders/skin.cs.hlsl)
 target_compile_definitions(sandbox PRIVATE KILN_SANDBOX_SHADER_DIR="${KILN_SHADER_DIR}" KILN_SANDBOX_CACHE_DIR="${CMAKE_BINARY_DIR}"
   KILN_SANDBOX_COOKED_DIR="${CMAKE_SOURCE_DIR}/data/cooked/makehuman")
 

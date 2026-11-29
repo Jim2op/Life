@@ -34,11 +34,16 @@ endif()
 
 # GPU tests (client builds only): need a Vulkan 1.3 GPU.
 if(NOT KILN_HEADLESS)
-  add_executable(kiln_render_tests main.cpp render/test_frame_graph.cpp render/test_camera.cpp)
-  target_link_libraries(kiln_render_tests PRIVATE kiln::render doctest::doctest)
+  add_executable(kiln_render_tests main.cpp render/test_frame_graph.cpp render/test_camera.cpp render/test_skinning.cpp)
+  target_link_libraries(kiln_render_tests PRIVATE kiln::render kiln::anim doctest::doctest)
+  if(TARGET sandbox_shaders)
+    add_dependencies(kiln_render_tests sandbox_shaders)  # skin.cs.spv is built once, by the sandbox
+  endif()
+  target_compile_definitions(kiln_render_tests PRIVATE KILN_TEST_SHADER_DIR="${KILN_SHADER_DIR}")
   target_compile_options(kiln_render_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 /WX /utf-8 /EHsc>)
   target_compile_definitions(kiln_render_tests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
   add_test(NAME kiln_render_tests COMMAND kiln_render_tests)
+  set_tests_properties(kiln_render_tests PROPERTIES LABELS gpu)  # GPU skinning tests need a Vulkan 1.3 GPU
 
   add_executable(kiln_rhi_tests main.cpp rhi/test_device.cpp)
   target_link_libraries(kiln_rhi_tests PRIVATE kiln::rhi doctest::doctest)

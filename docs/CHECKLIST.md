@@ -86,8 +86,8 @@ Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (inc
 - [x] **M2**: first triangle, then a glTF mesh with basic PBR (golden screenshots)
 - [x] **M2**: bindless heap read by a real shader
 - [x] **M3**: sandbox streams the MakeHuman body with no frame over 2 ms; texture hot reload visible on screen
-- [ ] **M5**: GPU skinning (linear + dual quaternion) matching the CPU reference
-- [ ] **M5**: GPU morph targets, 50 active in < 0.5 ms
+- [x] **M5**: GPU skinning (linear + dual quaternion) matching the CPU reference (0.001 mm)
+- [x] **M5**: GPU morph targets, 50 active in < 0.5 ms (0.015 ms on the body)
 - [ ] **M5**: golden screenshots of the T-pose and mid-walk; visual check of the 60 s idle
 - [ ] **M7**: golden screenshot sequence of a limp ragdoll fall; debug-line rendering
 - [ ] **M7b**: golden frame sequence of a run cycle with jiggle
