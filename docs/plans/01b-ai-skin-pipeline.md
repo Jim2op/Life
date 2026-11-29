@@ -1,6 +1,6 @@
 # Sub-plan 01b: AI skin pipeline (face presets + skin detail library)
 
-> **Status: written 2026-11-29; the user answered the open questions the same day (see the end of this file). Waiting for the user's approval of the plan as a whole. Nothing in it has started.** Per `CLAUDE.md`, no stage below starts (and nothing is downloaded, installed or called) until the user approves this sub-plan, and each download/install then needs its own explicit OK (§3.2).
+> **Status: approved by the user on 2026-11-29. Not started: the user will say when to start.** All open questions are answered (end of this file). Per `CLAUDE.md`, no stage below starts (and nothing is downloaded, installed or called) until the user approves this sub-plan, and each download/install then needs its own explicit OK (§3.2).
 >
 > Source: the user's "AI Skin Pipeline Spec" (2026-11-29), imported and corrected to match this project. The master plan (`docs/master-plan.md`) and sub-plan 01 (`docs/plans/01-engine-and-character-creator.md`) win over this file where they conflict.
 >
@@ -48,7 +48,7 @@ The pipeline produces **face presets** (an invented person's face shape + skin) 
 
 **Out of scope:** the skin shader and compositor themselves (M9), eyes (M9), hair, brows, lashes and stubble (M10), clothing (M11), creator UI (M12), and the subdivision/head-UV/bake work in the cooker (M8, listed in §2.1 as dependencies).
 
-**v1 target:** 40 approved face presets covering ages 18–80, the full melanin range, and male, female and (if Q4 says yes) androgynous faces (`sex` is a continuous 0–1 DNA value, so androgynous faces need no new code).
+**v1 target:** 40 approved face presets covering ages 18–80, the full melanin range, and male, female and about 2 androgynous faces (Q4; `sex` is a continuous 0–1 DNA value, so they need no new code).
 
 ---
 
@@ -151,7 +151,7 @@ The edit model takes the chosen front image and makes left/right three-quarter v
 2. **Landmark → vertex map** (authored once, tracked in `data/specs/skin/landmark_map.json`): which base-mesh vertex (or barycentric point) each used landmark corresponds to.
 3. Solve the **M8 face slider catalogue values** (DNA `face` keys, each −1..1) plus `sex`/age macro values by regularised least squares, so the projected landmarks of the shaped head match the image landmarks (front view weighted most). The solver uses the **exported morph basis of the face catalogue** and applies the M8 realism clamp, so the result is a valid DNA. Also solve the camera pose for each view.
 4. Output: a **face preset file** (`data/specs/skin/presets/<id>.json`: DNA face block, skin values, albedo asset id), camera per view and the fit error.
-5. Ear and neck: neck shape is a body slider (neck length/thickness), so presets don't set it. Whether presets fit the ears is Q1.
+5. Ear and neck: the fit solves face keys only. Neck shape is a body slider (neck length/thickness), and ear shape is a separate task (Q1).
 
 **DNA contract:** a face preset is applied by writing DNA values. If a preset needs a field DNA doesn't have (e.g. `skin.faceAlbedo: <asset id>`), it's added in M8. If M8's schema 1 has already shipped by then, that's a **schema version bump + `migrate_v1_to_v2()`**, as `CLAUDE.md` requires. The dev-only slider panel (M12) and the M11b character library can show and save presets like any other DNA.
 
@@ -304,7 +304,7 @@ data/cook_skin.json              # cook manifest: approved masters → data/cook
 
 ## 9. Milestones and placement
 
-Order rule: S-milestones follow the gates below. **Nothing starts before the user approves this sub-plan.** S-stages may run alongside M-milestones where their dependencies allow (the user removed the "one milestone at a time" rule on 2026-11-29, Q10).
+Order rule: S-milestones follow the gates below. **Approved 2026-11-29; nothing starts until the user says so.** S-stages may run alongside M-milestones where their dependencies allow (the user removed the "one milestone at a time" rule on 2026-11-29, Q10).
 
 | Stage | Needs first | Can start | Exit (done when) |
 |---|---|---|---|
@@ -344,9 +344,10 @@ Order rule: S-milestones follow the gates below. **Nothing starts before the use
 - **Q9 EXR?** **No.** 16-bit PNG is enough (EXR is a floating-point image format for very high dynamic range; we don't need that range), so no new library.
 - **Q10 Parallel work?** The user **removed the "one milestone at a time" rule** (`CLAUDE.md`, sub-plan 01 §5). S-stages run alongside M-milestones where dependencies allow.
 
-**Partly settled by the existing plans, rest still open**
-- **Q1 Should face presets also drive ear and neck shape?** Neck shape is a **body** slider (neck length, neck thickness in `body_sliders.json`), so face presets don't set it. **Still open:** whether presets fit the ears. The ears are only visible in the profile views, and their keys depend on M8's face catalogue.
-- **Q4 Androgynous / non-binary preset set in v1?** DNA `sex` is a continuous 0–1 blend, so androgynous faces work with no new code. **Still open:** whether v1's 40 faces include a dedicated set, and how many.
+- **Q1 Should face presets also drive ear and neck shape?** **No: ears are a separate task.** Neck shape is a body slider (neck length, neck thickness), and ear shape is handled separately later, so the preset fit (A3) solves face keys only.
+- **Q4 Androgynous set in v1?** **Yes, about 2** of the 40 faces (DNA `sex` near 0.5, no new code).
+
+All open questions are answered.
 
 ## Sources (from the original spec; not re-checked, verify each at download time)
 - FLUX.2 klein 4B (licence claim): https://vercel.com/ai-gateway/models/flux-2-klein-4b

@@ -15,7 +15,7 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M7b: Secondary motion (jiggle) | **In progress**: all numeric checks pass on every preset; golden run-cycle frames wait on the SDK |
 | M7c: Procedural reactions | **In progress**: all numeric checks pass; reactions render in the character demo; per-reaction golden comparison still to do |
 | M8–M13 | Not started (M11b = character dev tool, before M12) |
-| Sub-plan 01b: AI skin pipeline (S0–S4) | **Written 2026-11-29; your answers applied (4K, local only, own projection script, 4 body bases, no EXR). Awaiting approval of the plan. Not started.** `docs/plans/01b-ai-skin-pipeline.md` (supports M8/M9/M12) |
+| Sub-plan 01b: AI skin pipeline (S0–S4) | **Approved 2026-11-29. Not started: waits for your go.** (4K, local only, own projection script, 4 body bases, no EXR, ~2 androgynous faces, ears separate) `docs/plans/01b-ai-skin-pipeline.md` (supports M8/M9/M12) |
 
 ## Needs you (blocked work, do these first when possible)
 
@@ -42,10 +42,11 @@ SDK work queued by later milestones (built CPU-side already; the GPU half waits 
 - [ ] **M7b**: golden frame sequence of a run cycle with jiggle; sandbox debug view of jiggle offsets (lines).
 - [x] **M7c**: frame sequence of the light/medium/heavy shove, fall, get-up, knee drop (`docs/screenshots/character_demo_sequence.png`, from `sandbox --scene character --demo-script`). Still to do: per-reaction goldens compared in ctest (the demo runs in ctest with validation, but isn't image-compared yet) and a debug view of the capture point and support area.
 
-### 0. Sub-plan 01b (AI skin pipeline): needs your approval
-- [ ] **Approve `docs/plans/01b-ai-skin-pipeline.md`** (written 2026-11-29 from your "AI Skin Pipeline Spec", with the corrections listed at its top). Nothing in it has started; nothing has been downloaded, installed or called.
+### 0. Sub-plan 01b (AI skin pipeline): approved, waiting for your go
+- [x] **Approve `docs/plans/01b-ai-skin-pipeline.md`** (approved 2026-11-29) (written 2026-11-29 from your "AI Skin Pipeline Spec", with the corrections listed at its top). Nothing in it has started; nothing has been downloaded, installed or called.
 - [x] Open questions answered 2026-11-29 (Q2 4K, Q3 local only, Q5 renamed to 01b, Q6 no 8K, Q7 own projection script, Q8 4 body bases, Q9 no EXR, Q10 rule removed).
-- [ ] Still open: Q1 (do presets fit the ears?) and Q4 (a dedicated androgynous set in v1, and how many?).
+- [x] Q1: ears are a separate task (presets fit face keys only). Q4: about 2 androgynous faces in v1.
+- [ ] **Tell Claude when to start** S0 (setup) / S0b (procedural pore tiles, tone LUT).
 - [ ] After approval, each download/install it needs (ComfyUI, model weights, Python packages, optional Blender / Blender MCP) still needs its own OK with name, source and size.
 
 ### 2. Downloads that need your approval (Claude may not download files without a yes)

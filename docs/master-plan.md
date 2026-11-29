@@ -6,7 +6,7 @@ This is the **top-level plan**. It defines the game, the overall architecture, t
 | Sub-plan | File | Status |
 |---|---|---|
 | 01: Engine foundations + character creator | `docs/plans/01-engine-and-character-creator.md` | Written |
-| 01b: AI skin pipeline (supports Phase 1: face presets + skin detail library, feeds M8/M9/M12) | `docs/plans/01b-ai-skin-pipeline.md` | Written 2026-11-29, awaiting approval |
+| 01b: AI skin pipeline (supports Phase 1: face presets + skin detail library, feeds M8/M9/M12) | `docs/plans/01b-ai-skin-pipeline.md` | Approved 2026-11-29, not started |
 | 02: Networking + dedicated server | `docs/plans/02-networking.md` | To write before Phase 2 |
 | 03: City, world streaming, next-gen rendering (RT, meshlets, atmosphere, weather) | `docs/plans/03-world.md` | To write before Phase 3 |
 | 04: Vehicles | `docs/plans/04-vehicles.md` | To write before Phase 4 |
