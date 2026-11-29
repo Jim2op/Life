@@ -1,5 +1,6 @@
 #include "creator_preview.h"
 
+#include <kiln/character/skin_tone.h>
 #include <kiln/core/log.h>
 #include <kiln/core/string_id.h>
 #include <kiln/rhi/uploader.h>
@@ -310,12 +311,17 @@ void CreatorPreview::next_outfit() {
 CreatorPreview::GarmentDraw CreatorPreview::garment_draw(uint32_t i) const {
   const Worn& w = worn_[i];
   GarmentDraw d{w.skinned.out.address, w.indices.buffer, w.index_count, {w.def->color[0], w.def->color[1], w.def->color[2]},
-                w.def->roughness, w.def->texture.s, w.def->uv_scale};
+                w.def->roughness, w.def->texture.s, w.def->uv_scale, w.def->normal_map.s, w.def->rough_map.s};
   return d;
 }
 
-uint32_t CreatorPreview::texture_count() const { return static_cast<uint32_t>(garment_defs_.size()); }
-const char* CreatorPreview::texture_path(uint32_t i) const { return garment_defs_[i].texture.s; }
+uint32_t CreatorPreview::texture_count() const { return static_cast<uint32_t>(garment_defs_.size()) * 3; }
+const char* CreatorPreview::texture_path(uint32_t i) const {
+  const character::GarmentDef& d = garment_defs_[i / 3];
+  return i % 3 == 0 ? d.texture.s : i % 3 == 1 ? d.normal_map.s : d.rough_map.s;
+}
+
+math::Vec3 CreatorPreview::skin_tone() const { return character::skin_albedo(dna_.skin.melanin, dna_.skin.hemoglobin); }
 
 void CreatorPreview::randomize(uint64_t seed) {
   Rng r{seed};

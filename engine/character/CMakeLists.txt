@@ -14,6 +14,7 @@ kiln_add_module(character
     src/fit.cpp
     src/proxy.cpp
     src/garment.cpp
+    src/skin_tone.cpp
   PUBLIC_DEPS kiln::core kiln::math kiln::anim kiln::physics
   DEPS yyjson::yyjson
 )

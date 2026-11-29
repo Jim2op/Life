@@ -31,7 +31,9 @@ struct GpuInstance {
   float base_color[3];
   uint32_t texture;
   float uv_scale;
-  float pad[3];
+  uint32_t normal_texture;  // lit.ps: tangent-space normal map
+  uint32_t rough_texture;   // lit.ps: roughness map (R)
+  uint32_t material;        // lit.ps: 0 default, 1 skin, 2 cloth
 };
 static_assert(sizeof(GpuInstance) == 80);  // shaders/mesh.hlsli stride
 struct MeshPush {
@@ -42,13 +44,19 @@ struct MeshPush {
   uint32_t sampler_index;
   float sun_dir[3];
   float exposure;
+  uint64_t frame;  // lit.ps FrameData address (0 for mesh.ps)
 };
 static_assert(sizeof(MeshPush) <= rhi::BindlessHeap::kPushConstantBytes);
 static_assert(offsetof(MeshPush, vertices) == 64 && offsetof(MeshPush, camera_pos) == 80 && offsetof(MeshPush, sun_dir) == 96);
 
 GpuInstance make_instance(Vec3 offset, Quat rotation, Vec3 scale, Vec3 color, float roughness, float metallic,
-                          uint32_t texture = rhi::kInvalidBindless, float uv_scale = 1.0f) {
+                          uint32_t texture = rhi::kInvalidBindless, float uv_scale = 1.0f,
+                          uint32_t normal_texture = rhi::kInvalidBindless, uint32_t rough_texture = rhi::kInvalidBindless,
+                          uint32_t material = 0) {
   GpuInstance g{};
+  g.normal_texture = normal_texture;
+  g.rough_texture = rough_texture;
+  g.material = material;
   g.offset[0] = offset.x, g.offset[1] = offset.y, g.offset[2] = offset.z;
   g.rotation[0] = rotation.x, g.rotation[1] = rotation.y, g.rotation[2] = rotation.z, g.rotation[3] = rotation.w;
   g.scale[0] = scale.x, g.scale[1] = scale.y, g.scale[2] = scale.z;
@@ -201,6 +209,13 @@ bool Scene::init(const SceneInit& init, SceneKind kind) {
     pd.name = "triangle";
   } else {
     if (!load_shader_pair("mesh", &pd.vs, &pd.ps)) return false;
+    if (kind == SceneKind::Creator) {  // the lit pass (M9): same vertex shader, lit.ps
+      char path[600];
+      std::snprintf(path, sizeof(path), "%s/lit.ps.spv", shader_dir_);
+      if (!rhi::load_spirv(path, ps_code_)) return false;
+      pd.ps = rhi::shader_bytes(ps_code_);
+      if (!init_lighting(init.hdri_dir)) return false;
+    }
     pd.depth_format = init.depth_format;
     pd.depth_test = pd.depth_write = true;
     pd.name = "pbr mesh";
@@ -302,6 +317,65 @@ bool Scene::build_meshes(const SceneInit& init) {
          up.upload_buffer(instances_.buffer, 0, inst.data(), nbytes) && up.flush();
 }
 
+namespace {
+struct LitFrame {  // must match FrameData in shaders/lit.ps.hlsl
+  float sh[9][4];
+  uint32_t env_texture, env_levels;
+  float env_intensity, key_intensity;
+  float key_dir[3], pad0;
+  float key_color[3], pad1;
+};
+static_assert(sizeof(LitFrame) == 192);
+const char* const kHdri[] = {"studio_small_09_2k.hdr", "wide_street_01_2k.hdr", "hansaplatz_2k.hdr"};
+}  // namespace
+
+bool Scene::init_lighting(const char* hdri_dir) {
+  for (uint32_t p = 0; p < static_cast<uint32_t>(LightPreset::Count); ++p) {
+    char path[700];
+    std::snprintf(path, sizeof(path), "%s/%s", hdri_dir ? hdri_dir : ".", kHdri[p]);
+    core::Array<float> rgb;
+    uint32_t w = 0, h = 0;
+    render::EnvironmentData data;
+    // Portrait lighting for the review shots: the brightest light ~40 degrees to the camera's side
+    // of the character's front (the creator camera sits at +X, +Z).
+    const float key_azimuth = 0.7f;
+    if (!render::load_radiance_hdr(path, rgb, w, h) ||
+        !render::prefilter_environment(rgb.data(), w, h, 256, 6, data, &key_azimuth) ||
+        !render::upload_environment(*device_, *bindless_, data, envs_[p])) {
+      KILN_LOG_ERROR("sandbox", "lighting preset %u: cannot load %s (fetch: python -I tools/scripts/fetch_hdris.py)", p, path);
+      return false;
+    }
+  }
+  if (!rhi::create_buffer(*device_, sizeof(LitFrame), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+                          rhi::MemoryUsage::Upload, frame_data_))
+    return false;
+  set_light(LightPreset::Studio);
+  return true;
+}
+
+void Scene::set_light(LightPreset preset) {
+  if (frame_data_.mapped == nullptr) return;
+  light_ = preset;
+  const render::Environment& e = envs_[static_cast<uint32_t>(preset)];
+  LitFrame f{};
+  for (int k = 0; k < 9; ++k)
+    for (int c = 0; c < 3; ++c) f.sh[k][c] = e.sh[k][c];
+  f.env_texture = e.index;
+  f.env_levels = e.levels;
+  f.env_intensity = 1.0f;
+  // Key light: the HDRI's brightest direction. Its radiance times a small solid angle is the
+  // irradiance it adds on top of the (blurred) image-based light.
+  const Vec3 kc = e.sun_radiance * 0.004f;
+  const float kmax = max(kc.x, max(kc.y, kc.z));
+  f.key_intensity = kmax;
+  const Vec3 col = kmax > 0 ? kc / kmax : Vec3{1, 1, 1};
+  f.key_dir[0] = e.sun_direction.x, f.key_dir[1] = e.sun_direction.y, f.key_dir[2] = e.sun_direction.z;
+  f.key_color[0] = col.x, f.key_color[1] = col.y, f.key_color[2] = col.z;
+  std::memcpy(frame_data_.mapped, &f, sizeof(f));
+  rhi::flush_buffer(*device_, frame_data_);
+  exposure_ = preset == LightPreset::Studio ? 1.2f : preset == LightPreset::Daylight ? 0.35f : 1.5f;
+}
+
 void Scene::update(uint32_t slot) {
   if (dynamic_.mapped == nullptr) return;
   slot_ = slot % kSlots;
@@ -314,12 +388,21 @@ void Scene::update(uint32_t slot) {
       for (uint32_t g = 0; g < creator_->garment_count(); ++g) {
         const CreatorPreview::GarmentDraw d = creator_->garment_draw(g);
         const uint32_t ftex = d.texture[0] ? gpu_->texture(asset::AssetId::from_path(d.texture)) : rhi::kInvalidBindless;
+        const uint32_t ntex = d.normal_map[0] ? gpu_->texture(asset::AssetId::from_path(d.normal_map)) : rhi::kInvalidBindless;
+        const uint32_t rtex = d.rough_map[0] ? gpu_->texture(asset::AssetId::from_path(d.rough_map)) : rhi::kInvalidBindless;
         out[1 + g] = make_instance({0, lift, 0}, Quat::identity(), {1, 1, 1}, {d.color[0], d.color[1], d.color[2]},
-                                   d.roughness, 0.0f, ftex, ftex != rhi::kInvalidBindless ? d.uv_scale : 1.0f);
+                                   d.roughness, 0.0f, ftex, ftex != rhi::kInvalidBindless ? d.uv_scale : 1.0f, ntex, rtex, 2);
       }
     // Untextured until the skin streams in: a neutral clay colour.
-    const Vec3 color = tex != rhi::kInvalidBindless ? Vec3{1, 1, 1} : Vec3{0.7f, 0.66f, 0.62f};
-    *out = make_instance({0, lift, 0}, Quat::identity(), {1, 1, 1}, color, 0.55f, 0.0f, tex, 1.0f);
+    Vec3 color = tex != rhi::kInvalidBindless ? Vec3{1, 1, 1} : Vec3{0.7f, 0.66f, 0.62f};
+    uint32_t material = 0;
+    if (kind_ == SceneKind::Creator) {  // skin: the DNA's tone model colour; the texture adds detail only
+      const math::Vec3 tone = creator_->skin_tone();
+      color = tone;
+      material = 1;
+    }
+    *out = make_instance({0, lift, 0}, Quat::identity(), {1, 1, 1}, color, kind_ == SceneKind::Creator ? 0.5f : 0.55f, 0.0f,
+                         tex, 1.0f, rhi::kInvalidBindless, rhi::kInvalidBindless, material);
     rhi::flush_buffer(*device_, dynamic_);
     return;
   }
@@ -370,7 +453,8 @@ void Scene::draw(VkCommandBuffer cmd, VkExtent2D extent, const render::Camera& c
   push.sampler_index = bindless_->default_sampler(rhi::BindlessHeap::kAnisoRepeat);
   const Vec3 sun = normalize(Vec3{0.45f, 0.8f, 0.35f});
   push.sun_dir[0] = sun.x, push.sun_dir[1] = sun.y, push.sun_dir[2] = sun.z;
-  push.exposure = 1.0f;
+  push.exposure = kind_ == SceneKind::Creator ? exposure_ : 1.0f;
+  push.frame = kind_ == SceneKind::Creator ? frame_data_.address : 0;
   vkCmdBindIndexBuffer(cmd, indices_.buffer, 0, VK_INDEX_TYPE_UINT32);
   const VkDeviceAddress dynamic_base = dynamic_.address + VkDeviceAddress{slot_} * dynamic_count_ * sizeof(GpuInstance);
   for (uint32_t d = 0; d < draw_count_; ++d) {
@@ -413,6 +497,8 @@ void Scene::shutdown() {
   rhi::destroy_buffer(*device_, indices_);
   rhi::destroy_buffer(*device_, instances_);
   rhi::destroy_buffer(*device_, dynamic_);
+  rhi::destroy_buffer(*device_, frame_data_);
+  for (render::Environment& e : envs_) render::destroy_environment(*device_, *bindless_, e);
   if (checker_index_ != rhi::kInvalidBindless) bindless_->remove_sampled_image(checker_index_);
   checker_index_ = rhi::kInvalidBindless;
   rhi::destroy_image(*device_, checker_);

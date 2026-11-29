@@ -8,5 +8,17 @@
   {"type": "texture", "source": "fabrics/Fabric032/Fabric032_1K-JPG_Color.jpg", "output": "textures/fabric_wool.ktex", "kind": "color"},
   {"type": "texture", "source": "fabrics/Fabric070/Fabric070_1K-JPG_Color.jpg", "output": "textures/fabric_sport.ktex", "kind": "color"},
   {"type": "texture", "source": "fabrics/Fabric048/Fabric048_1K-JPG_Color.jpg", "output": "textures/fabric_polyester.ktex", "kind": "color"},
-  {"type": "texture", "source": "fabrics/Fabric082A/Fabric082A_1K-JPG_Color.jpg", "output": "textures/fabric_knit.ktex", "kind": "color"}
+  {"type": "texture", "source": "fabrics/Fabric082A/Fabric082A_1K-JPG_Color.jpg", "output": "textures/fabric_knit.ktex", "kind": "color"},
+  {"type": "texture", "source": "fabrics/Fabric069/Fabric069_1K-JPG_NormalGL.jpg", "output": "textures/fabric_denim_normal.ktex", "kind": "normal"},
+  {"type": "texture", "source": "fabrics/Fabric069/Fabric069_1K-JPG_Roughness.jpg", "output": "textures/fabric_denim_rough.ktex", "kind": "data"},
+  {"type": "texture", "source": "fabrics/Fabric019/Fabric019_1K-JPG_NormalGL.jpg", "output": "textures/fabric_cotton_normal.ktex", "kind": "normal"},
+  {"type": "texture", "source": "fabrics/Fabric019/Fabric019_1K-JPG_Roughness.jpg", "output": "textures/fabric_cotton_rough.ktex", "kind": "data"},
+  {"type": "texture", "source": "fabrics/Fabric032/Fabric032_1K-JPG_NormalGL.jpg", "output": "textures/fabric_wool_normal.ktex", "kind": "normal"},
+  {"type": "texture", "source": "fabrics/Fabric032/Fabric032_1K-JPG_Roughness.jpg", "output": "textures/fabric_wool_rough.ktex", "kind": "data"},
+  {"type": "texture", "source": "fabrics/Fabric070/Fabric070_1K-JPG_NormalGL.jpg", "output": "textures/fabric_sport_normal.ktex", "kind": "normal"},
+  {"type": "texture", "source": "fabrics/Fabric070/Fabric070_1K-JPG_Roughness.jpg", "output": "textures/fabric_sport_rough.ktex", "kind": "data"},
+  {"type": "texture", "source": "fabrics/Fabric048/Fabric048_1K-JPG_NormalGL.jpg", "output": "textures/fabric_polyester_normal.ktex", "kind": "normal"},
+  {"type": "texture", "source": "fabrics/Fabric048/Fabric048_1K-JPG_Roughness.jpg", "output": "textures/fabric_polyester_rough.ktex", "kind": "data"},
+  {"type": "texture", "source": "fabrics/Fabric082A/Fabric082A_1K-JPG_NormalGL.jpg", "output": "textures/fabric_knit_normal.ktex", "kind": "normal"},
+  {"type": "texture", "source": "fabrics/Fabric082A/Fabric082A_1K-JPG_Roughness.jpg", "output": "textures/fabric_knit_rough.ktex", "kind": "data"}
 ]}

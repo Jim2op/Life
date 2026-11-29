@@ -14,6 +14,7 @@
 
 #include <kiln/render/camera.h>
 #include <kiln/render/gpu_assets.h>
+#include <kiln/render/ibl.h>
 #include <kiln/rhi/bindless.h>
 #include <kiln/rhi/buffer.h>
 #include <kiln/rhi/image.h>
@@ -38,7 +39,10 @@ struct SceneInit {
   render::GpuAssets* gpu = nullptr;    // required for SceneKind::Body and Creator (skin texture)
   CreatorPreview* creator = nullptr;   // required for SceneKind::Creator
   asset::AssetId body_mesh, body_texture;
+  const char* hdri_dir = nullptr;  // creator scene: data/source/hdri (lighting presets)
 };
+
+enum class LightPreset : uint32_t { Studio, Daylight, Night, Count };
 
 class Scene {
  public:
@@ -57,6 +61,9 @@ class Scene {
   void draw(VkCommandBuffer cmd, VkExtent2D extent, const render::Camera& camera) const;
   // Default view for this scene when the camera preset is "default".
   void frame_camera(render::Camera& camera) const;
+  // Creator scene lighting (M9 review presets): studio, daylight, night street.
+  void set_light(LightPreset preset);
+  void next_light() { set_light(static_cast<LightPreset>((static_cast<uint32_t>(light_) + 1) % static_cast<uint32_t>(LightPreset::Count))); }
 
  private:
   struct Draw {
@@ -83,6 +90,12 @@ class Scene {
   uint32_t draw_count_ = 0;
   uint32_t dynamic_count_ = 0;  // instances per slot
   uint32_t slot_ = 0;
+  // Lit pass (creator): one prefiltered environment per preset, and the frame data the shader reads.
+  bool init_lighting(const char* hdri_dir);
+  render::Environment envs_[static_cast<uint32_t>(LightPreset::Count)];
+  rhi::Buffer frame_data_;
+  LightPreset light_ = LightPreset::Studio;
+  float exposure_ = 1.0f;
 };
 
 }  // namespace kiln::sandbox

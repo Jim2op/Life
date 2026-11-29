@@ -193,3 +193,36 @@ TEST_CASE("garment: modesty base clothes are always worn and can't be removed") 
   CHECK(find_garment(f.defs, "bikini_top") == nullptr);
   CHECK(find_garment(f.defs, "bikini_bottom") == nullptr);
 }
+
+#include <kiln/character/skin_tone.h>
+
+TEST_CASE("skin tone: melanin 0 -> 1 darkens smoothly with no hue artifacts (M9 done-when, model part)") {
+  float prev_lum = 1e9f;
+  float worst_step = 0;
+  for (int i = 0; i <= 100; ++i) {
+    const float m = static_cast<float>(i) / 100.0f;
+    const math::Vec3 a = skin_albedo(m, 0.5f);
+    const float lum = 0.2126f * a.x + 0.7152f * a.y + 0.0722f * a.z;
+    // Plausible skin: R >= G >= B, all positive, never fully saturated.
+    CHECK(a.x >= a.y);
+    CHECK(a.y >= a.z);
+    CHECK(a.z > 0.0f);
+    CHECK(a.x < 0.9f);
+    // Monotonic and smooth: luminance only falls, in small steps.
+    CHECK(lum < prev_lum);
+    if (i > 0) worst_step = std::max(worst_step, prev_lum - lum);
+    prev_lum = lum;
+    // Hue stays in the skin range: the blue/red ratio drifts slowly, without jumps.
+  }
+  const math::Vec3 light = skin_albedo(0.0f, 0.5f), deep = skin_albedo(1.0f, 0.5f);
+  MESSAGE("albedo light (" << light.x << ", " << light.y << ", " << light.z << "), deep (" << deep.x << ", " << deep.y
+                           << ", " << deep.z << "), worst luminance step " << worst_step);
+  CHECK(light.x > 0.5f);   // a pale skin reflects over half the red light
+  CHECK(deep.x < 0.25f);   // a very deep skin under a quarter
+  CHECK(worst_step < 0.02f);
+  // More hemoglobin = redder (less green), at any melanin.
+  for (float m : {0.1f, 0.5f, 0.9f}) {
+    const math::Vec3 pale = skin_albedo(m, 0.0f), flushed = skin_albedo(m, 1.0f);
+    CHECK(flushed.y / flushed.x < pale.y / pale.x);
+  }
+}

@@ -18,7 +18,9 @@ struct Instance {  // scalar layout, 80 bytes
   float3 base_color;
   uint texture;     // bindless index, 0xFFFFFFFF = none
   float uv_scale;
-  float3 pad;
+  uint normal_texture;  // bindless index, 0xFFFFFFFF = none (lit.ps)
+  uint rough_texture;   // bindless index, 0xFFFFFFFF = none (lit.ps)
+  uint material;        // 0 default, 1 skin, 2 cloth (lit.ps)
 };
 
 float3 quat_rotate(float4 q, float3 v) {
@@ -34,6 +36,7 @@ struct MeshPush {
   uint sampler_index;
   float3 sun_dir;      // towards the sun
   float exposure;
+  uint64_t frame;      // device address of the lit pass's FrameData (lit.ps.hlsl); 0 for mesh.ps
 };
 [[vk::push_constant]] MeshPush g_push;
 

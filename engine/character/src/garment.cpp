@@ -163,6 +163,14 @@ bool load_garments(const char* json, size_t size, const GarmentBody& body, core:
         break;
       }
     }
+    if (const char* tex = yyjson_get_str(yyjson_obj_get(g, "normal_map")); tex && !d.normal_map.set(tex)) {
+      why = "garment: normal_map path too long";
+      break;
+    }
+    if (const char* tex = yyjson_get_str(yyjson_obj_get(g, "rough_map")); tex && !d.rough_map.set(tex)) {
+      why = "garment: rough_map path too long";
+      break;
+    }
     if (yyjson_val* c = yyjson_obj_get(g, "color"))
       for (int k = 0; k < 3; ++k) d.color[k] = static_cast<float>(yyjson_get_num(yyjson_arr_get(c, static_cast<size_t>(k))));
     size_t ri, rn;

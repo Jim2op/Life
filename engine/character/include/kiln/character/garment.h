@@ -58,6 +58,8 @@ struct GarmentDef {
   float color[3] = {0.5f, 0.5f, 0.5f};  // default tint (linear)
   float roughness = 0.85f;
   DnaText<64> texture;           // cooked fabric colour map (relative cooked path), tinted by `color`; empty = flat colour
+  DnaText<64> normal_map;        // cooked fabric normal map (OpenGL convention), optional
+  DnaText<64> rough_map;         // cooked fabric roughness map (R), optional; scales `roughness`
   float uv_scale = 1.0f;         // fabric repeats across the body UV layout
   // Fit (3D shape): `ease` is how far the fabric stands off the body (m) on top of thickness + layer
   // gap; `drape` is how many smoothing passes let it span hollows (between the shoulder blades,

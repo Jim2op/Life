@@ -8,6 +8,7 @@ kiln_add_module(render CLIENT_ONLY
     src/camera.cpp
     src/gpu_assets.cpp
     src/skinning.cpp
+    src/ibl.cpp
   PUBLIC_DEPS kiln::core kiln::rhi kiln::math kiln::asset
   DEPS KTX::ktx
 )

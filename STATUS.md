@@ -17,6 +17,7 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M8a: character model (creator) | **In progress**: DNA, catalogues, shape solver, body builder, rig landmarks + skeleton fitter and skin weights done; the photoreal upgrade next (pose-space correctives deferred, see M8 section) |
 | M8b: character physics (engine pass, later) | **Deferred** (user decision 2026-11-29, creator first): physics proxy builder is written; its 1000-DNA drop check fails 411/1000 and needs rolling resistance in kiln::physics |
 | Photoreal upgrade (from M8) | Moved to the end, after M11 (user decision 2026-11-29) |
+| M9: Skin + eyes rendering | **In progress** (started 2026-11-29 after M11's main garment work): lit renderer, image-based lighting from 3 CC0 HDRIs, AgX, skin tone model, skin/cloth materials, fabric normal + roughness maps done; shadows, eyes/teeth, wrinkle maps (wait for the FACS rig), close-up review shots still to do |
 | M11: Clothing (model part) | **In progress** (moved before M9, user decision 2026-11-29): procedural body-derived garments (13 pieces incl. modesty base clothes and a full-body swimsuit), CC0 fabric textures, layering, hide-under masks, outfits in the creator preview; clean (clipped) hems, shoes with soles, glasses, head coverings, piercings and prosthetics still to do |
 | M9–M11 (model parts) | Next, creator-first order (sub-plan 01 "Creator-first order"); M10 hair sim and M11 Verlet/ragdoll items deferred to the engine physics pass |
 | M11b–M13 | Not started |
@@ -99,6 +100,19 @@ The "one milestone at a time" rule was removed at the user's request on 2026-11-
 - vcpkg: the copy bundled with Visual Studio (`<VS>\VC\vcpkg`), manifest mode, baseline pinned in `vcpkg-configuration.json`.
 - Vulkan SDK: **not installed yet**. Installer 1.4.363.1 downloaded and signature-checked (LunarG, Inc. via DigiCert); the install is waiting on the Windows admin prompt (still open as of the last check). Needed for DXC (shaders) and the validation layers.
 - GPU: NVIDIA GeForce RTX 4060 Laptop GPU, driver 621.24, Vulkan 1.4.357; ray query, acceleration structures and mesh shaders available.
+
+## M9: Skin + eyes rendering (in progress)
+
+Started 2026-11-29. Done so far:
+- **Lighting presets:** three CC0 Poly Haven HDRIs (studio Studio Small 09, daylight Wide Street 01, night street Hansaplatz; 2K, 19 MB, download approved) via `tools/scripts/fetch_hdris.py` (MD5-checked, SHA-256 manifest, git-ignored). `render/ibl.h`: own Radiance `.hdr` reader (no new library), irradiance as 9 SH coefficients, a pre-filtered specular equirect (RGBA16F, 6 roughness levels, Phong-lobe approximation of GGX), the brightest direction as a key light; environments are rotated so the key light falls on the character's front for review shots. CPU prefilter at load; cooking it is later work.
+- **Lit shader** (`shaders/lit.ps.hlsl`): SH ambient + pre-filtered specular with an analytic split-sum BRDF, key light, normal maps with a tangent frame from screen-space derivatives (no vertex tangents), roughness maps, AgX tonemapping. Materials: default GGX; **skin** (per-channel wrap diffuse so red light bleeds further, two GGX lobes, F0 0.028, SH ambient on a softened normal); **cloth** (GGX + grazing sheen). Mobile-friendly: one pass, a few texture reads.
+- **Skin tone model** (`character/skin_tone.h`): melanin + hemoglobin → albedo, two layers at three wavelengths (melanin absorption ∝ λ^-3.33). The skin texture now adds only detail around its own average, so any face takes any tone. Test: melanin 0 → 1 darkens monotonically with luminance steps < 0.02, R ≥ G ≥ B throughout (no hue artifacts), pale albedo red 0.74, deep 0.18; more hemoglobin is redder at every melanin level.
+- **Fabric normal + roughness maps** cooked and used by every garment (the clothes no longer look flat).
+- Sandbox: `--light studio|daylight|night`, L cycles presets.
+
+Not yet verified: a debug run with Vulkan validation of the lit pass (release runs are clean, but validation only runs in debug); the full test suite after these changes (garment, skin tone and creator runs pass in release).
+
+Still to do in M9: sun shadows + contact shadows, eye shader + eyeballs, teeth/tongue, transmission (ears/nose), skin overlays compositor (freckles, moles, scars, tattoos, makeup, ageing), wrinkle maps (wait for the FACS rig in the photoreal upgrade), TAA, close-up face golden screenshots under the 3 presets, GPU timing (< 4 ms face close-up at 1440p), the user's review.
 
 ## M11: Clothing (in progress, model part; moved before M9)
 

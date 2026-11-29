@@ -227,11 +227,18 @@ int main(int argc, char** argv) {
       fabric_handles.push_back(assets.request(asset::AssetId::from_path(path), asset::Priority::Normal));
     }
     sinit.creator = &creator;
+    sinit.hdri_dir = KILN_SANDBOX_HDRI_DIR;
       }
   sandbox::Scene scene;
   if (!scene.init(sinit, kind)) {
     KILN_LOG_ERROR("sandbox", "scene init failed");
     return 1;
+  }
+  if (kind == sandbox::SceneKind::Creator) {
+    const std::string_view light = cl.value("--light", "studio");
+    scene.set_light(light == "daylight" ? sandbox::LightPreset::Daylight
+                    : light == "night"  ? sandbox::LightPreset::Night
+                                        : sandbox::LightPreset::Studio);
   }
   pipeline_cache.save();
 
@@ -277,6 +284,7 @@ int main(int argc, char** argv) {
       creator.randomize(next_seed++);  // a new random character
     }
     if (kind == sandbox::SceneKind::Creator && window.input().pressed(platform::Key::O)) creator.next_outfit();
+    if (kind == sandbox::SceneKind::Creator && window.input().pressed(platform::Key::L)) scene.next_light();
     if (kind == sandbox::SceneKind::Character) {
       using platform::Key;
       const platform::InputState& in = window.input();

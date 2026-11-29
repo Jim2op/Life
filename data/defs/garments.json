@@ -32,7 +32,9 @@
    "uv_scale": 14,
    "modesty": "always",
    "ease": 0.002,
-   "drape": 2
+   "drape": 2,
+   "normal_map": "textures/fabric_knit_normal.ktex",
+   "rough_map": "textures/fabric_knit_rough.ktex"
   },
   {
    "id": "sports_top",
@@ -82,7 +84,9 @@
     }
    ],
    "ease": 0.002,
-   "drape": 3
+   "drape": 3,
+   "normal_map": "textures/fabric_knit_normal.ktex",
+   "rough_map": "textures/fabric_knit_rough.ktex"
   },
   {
    "id": "swimsuit_full",
@@ -152,7 +156,9 @@
    "texture": "textures/fabric_knit.ktex",
    "uv_scale": 14,
    "ease": 0.0,
-   "drape": 2
+   "drape": 2,
+   "normal_map": "textures/fabric_knit_normal.ktex",
+   "rough_map": "textures/fabric_knit_rough.ktex"
   },
   {
    "id": "tank_top",
@@ -193,7 +199,9 @@
    "texture": "textures/fabric_cotton.ktex",
    "uv_scale": 12,
    "ease": 0.012,
-   "drape": 10
+   "drape": 10,
+   "normal_map": "textures/fabric_cotton_normal.ktex",
+   "rough_map": "textures/fabric_cotton_rough.ktex"
   },
   {
    "id": "tshirt",
@@ -243,7 +251,9 @@
    "texture": "textures/fabric_cotton.ktex",
    "uv_scale": 12,
    "ease": 0.016,
-   "drape": 12
+   "drape": 12,
+   "normal_map": "textures/fabric_cotton_normal.ktex",
+   "rough_map": "textures/fabric_cotton_rough.ktex"
   },
   {
    "id": "longsleeve",
@@ -299,7 +309,9 @@
    "texture": "textures/fabric_cotton.ktex",
    "uv_scale": 12,
    "ease": 0.012,
-   "drape": 10
+   "drape": 10,
+   "normal_map": "textures/fabric_cotton_normal.ktex",
+   "rough_map": "textures/fabric_cotton_rough.ktex"
   },
   {
    "id": "hoodie",
@@ -355,7 +367,9 @@
    "texture": "textures/fabric_wool.ktex",
    "uv_scale": 10,
    "ease": 0.03,
-   "drape": 18
+   "drape": 18,
+   "normal_map": "textures/fabric_wool_normal.ktex",
+   "rough_map": "textures/fabric_wool_rough.ktex"
   },
   {
    "id": "vest",
@@ -388,7 +402,9 @@
    "texture": "textures/fabric_polyester.ktex",
    "uv_scale": 10,
    "ease": 0.025,
-   "drape": 14
+   "drape": 14,
+   "normal_map": "textures/fabric_polyester_normal.ktex",
+   "rough_map": "textures/fabric_polyester_rough.ktex"
   },
   {
    "id": "shorts",
@@ -420,7 +436,9 @@
    "texture": "textures/fabric_denim.ktex",
    "uv_scale": 10,
    "ease": 0.012,
-   "drape": 8
+   "drape": 8,
+   "normal_map": "textures/fabric_denim_normal.ktex",
+   "rough_map": "textures/fabric_denim_rough.ktex"
   },
   {
    "id": "jeans",
@@ -458,7 +476,9 @@
    "texture": "textures/fabric_denim.ktex",
    "uv_scale": 10,
    "ease": 0.01,
-   "drape": 6
+   "drape": 6,
+   "normal_map": "textures/fabric_denim_normal.ktex",
+   "rough_map": "textures/fabric_denim_rough.ktex"
   },
   {
    "id": "leggings",
@@ -496,7 +516,9 @@
    "texture": "textures/fabric_sport.ktex",
    "uv_scale": 14,
    "ease": 0.0,
-   "drape": 2
+   "drape": 2,
+   "normal_map": "textures/fabric_sport_normal.ktex",
+   "rough_map": "textures/fabric_sport_rough.ktex"
   },
   {
    "id": "socks",
@@ -535,7 +557,9 @@
    "texture": "textures/fabric_knit.ktex",
    "uv_scale": 16,
    "ease": 0.0,
-   "drape": 1
+   "drape": 1,
+   "normal_map": "textures/fabric_knit_normal.ktex",
+   "rough_map": "textures/fabric_knit_rough.ktex"
   },
   {
    "id": "sneakers",
@@ -574,7 +598,9 @@
    "texture": "textures/fabric_polyester.ktex",
    "uv_scale": 12,
    "ease": 0.012,
-   "drape": 6
+   "drape": 6,
+   "normal_map": "textures/fabric_polyester_normal.ktex",
+   "rough_map": "textures/fabric_polyester_rough.ktex"
   }
  ]
 }

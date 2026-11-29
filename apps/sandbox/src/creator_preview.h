@@ -31,6 +31,8 @@ class CreatorPreview {
   // A random, plausible character from `seed` (deterministic).
   void randomize(uint64_t seed);
   const character::CharacterDNA& dna() const { return dna_; }
+  // Skin colour from the DNA's melanin and hemoglobin (character::skin_albedo).
+  math::Vec3 skin_tone() const;
 
   // Poses the skeleton for time `t` (seconds) and writes frame slot `frame`'s joints.
   void update(float t, uint32_t frame);
@@ -50,6 +52,8 @@ class CreatorPreview {
     float roughness;
     const char* texture;  // cooked path or ""
     float uv_scale;
+    const char* normal_map;
+    const char* rough_map;
   };
   // Every fabric texture the garment library uses (cooked paths), for the scene to stream.
   uint32_t texture_count() const;
