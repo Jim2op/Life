@@ -2,7 +2,7 @@
 
 An online cops-vs-robbers open-world game with GTA-style mechanics, built on **Kiln**, a custom C++20/Vulkan engine.
 
-Status: **M1 done (core + math)**. See `STATUS.md`.
+Status (2026-11-29): **M0–M4 and M6 done**; M2 done except a RenderDoc check; M5, M7, M7b and M7c pass all their numeric checks, with some golden screenshots left. M8 (rig builder + character DNA) is next. Details in `STATUS.md`, one-page summary in `docs/CHECKLIST.md`, and how the engine is put together in `engine/README.md`.
 
 ## Where things are
 
@@ -11,6 +11,7 @@ Status: **M1 done (core + math)**. See `STATUS.md`.
 | `CLAUDE.md` | Rules for Claude Code (read first) |
 | `docs/master-plan.md` | **Master plan**: game vision, architecture, PC specs, optimisation budgets, roadmap |
 | `docs/plans/` | Detailed sub-plans, one per phase (`01-engine-and-character-creator.md`, …) |
+| `docs/living-world.md` | Cross-phase requirements for NPCs, reactions and the reactive city |
 | `STATUS.md` | Progress log (created at Milestone 0) |
 | `engine/` | Kiln engine modules |
 | `gameplay/` | Game rules shared by client and server |
