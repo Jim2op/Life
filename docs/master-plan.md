@@ -14,6 +14,8 @@ This is the **top-level plan**. It defines the game, the overall architecture, t
 | 06: Economy, progression, customisation | `docs/plans/06-progression.md` | To write before Phase 6 |
 | 07: Launch readiness (perf, anti-cheat, ops) | `docs/plans/07-launch.md` | To write before Phase 7 |
 
+**Cross-phase requirements:** `docs/living-world.md` (game feel, NPC reactions, reactive city; adopted 2026-11-29). Every phase sub-plan from 02 on must include its parts (its §9.2) and use its street tests as done-when checks. Its §10 lists budget and design conflicts with this file that the user still has to settle; until then this file's values stand.
+
 ---
 
 ## 1. The game
@@ -50,7 +52,7 @@ All names, locations, characters and art are **original**. The genre is the insp
 | Customisation | Outfits, vehicle paint/wheels/mods, emotes |
 | Social | Parties/squads, text/voice chat (voice later), reporting |
 | World | One original mid-size city (about 2–4 km²): downtown, suburbs, industrial, port, countryside, prison, airfield |
-| AI (light) | Ambient pedestrians and traffic for life. Cheap, simplified at distance |
+| AI (living world) | NPCs with perception, personality, emotions, memory, groups and routines that react to every player's actions; witnesses feed police and heat. Server-authoritative decisions, visual layer on clients, tiered AI LOD (`docs/living-world.md`) |
 
 ---
 

@@ -4,6 +4,7 @@ Read these before doing anything:
 1. `docs/master-plan.md`: the master plan (game vision, architecture, **optimisation budgets**, phase order). It wins over everything else.
 2. The current sub-plan in `docs/plans/` (find which one in STATUS.md).
 3. `STATUS.md`: progress log. Create it at M0 if it's missing.
+4. `docs/living-world.md`: cross-phase requirements for NPCs, reactions and the reactive city. Its golden rules apply to every NPC, world or gameplay feature, and phase sub-plans must include its street tests.
 
 ## How to work
 - Milestones may run in parallel where their dependencies allow (the user removed the one-at-a-time rule on 2026-11-29). STATUS.md shows what's in progress.

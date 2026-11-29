@@ -15,6 +15,7 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M7b: Secondary motion (jiggle) | **In progress**: all numeric checks pass on every preset; golden run-cycle frames wait on the SDK |
 | M7c: Procedural reactions | **In progress**: all numeric checks pass; reactions render in the character demo; per-reaction golden comparison still to do |
 | M8–M13 | Not started (M11b = character dev tool, before M12) |
+| Living world requirements (`docs/living-world.md`) | **Adopted 2026-11-29** as a cross-phase requirement (L1–L6 placed in Phases 2–7). No work starts from it directly. Conflicts C1/C2/C4 and questions C3/C5 wait for you |
 | Sub-plan 01b: AI skin pipeline (S0–S4) | **Approved 2026-11-29. Not started: waits for your go.** (4K, local only, own projection script, 4 body bases, no EXR, ~2 androgynous faces, ears separate) `docs/plans/01b-ai-skin-pipeline.md` (supports M8/M9/M12) |
 
 ## Needs you (blocked work, do these first when possible)
@@ -41,6 +42,13 @@ SDK work queued by later milestones (built CPU-side already; the GPU half waits 
 - [ ] **M7**: golden screenshot sequence of a ragdoll fall: the character demo now renders falls (`docs/screenshots/character_demo_sequence.png`); still to do: a dedicated M7 limp-ragdoll drop sequence as goldens, and debug-line rendering of bodies and joints.
 - [ ] **M7b**: golden frame sequence of a run cycle with jiggle; sandbox debug view of jiggle offsets (lines).
 - [x] **M7c**: frame sequence of the light/medium/heavy shove, fall, get-up, knee drop (`docs/screenshots/character_demo_sequence.png`, from `sandbox --scene character --demo-script`). Still to do: per-reaction goldens compared in ctest (the demo runs in ctest with validation, but isn't image-compared yet) and a debug view of the capture point and support area.
+
+### 0a. Living world requirements: decisions needed
+- [ ] **C1** AI budget: keep the master plan's 1.0 ms critical path (allow ~3 ms total over workers, plus a server budget) or change it?
+- [ ] **C2** Lethality: can NPCs die permanently, is there blood? (master plan leans non-lethal)
+- [ ] **C3** Voice lines: recorded, AI voices (verified licence, no cloned voices) or text-only barks?
+- [ ] **C4** Persistent consequences: per server or global, and how long?
+- [ ] **C5** Reputation: per character, per account or per team?
 
 ### 0. Sub-plan 01b (AI skin pipeline): approved, waiting for your go
 - [x] **Approve `docs/plans/01b-ai-skin-pipeline.md`** (approved 2026-11-29) (written 2026-11-29 from your "AI Skin Pipeline Spec", with the corrections listed at its top). Nothing in it has started; nothing has been downloaded, installed or called.

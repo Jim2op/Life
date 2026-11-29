@@ -3,7 +3,8 @@
 One page: what's done, what needs the Vulkan SDK, what needs you, and what's left. Details and
 measurements live in [STATUS.md](../STATUS.md); the plans are [master-plan.md](master-plan.md) and
 [plans/01-engine-and-character-creator.md](plans/01-engine-and-character-creator.md), plus the
-AI skin pipeline [plans/01b-ai-skin-pipeline.md](plans/01b-ai-skin-pipeline.md) (approved, not started).
+AI skin pipeline [plans/01b-ai-skin-pipeline.md](plans/01b-ai-skin-pipeline.md) (approved, not started), and the cross-phase
+[living-world.md](living-world.md) requirements (NPC reactions, reactive city; adopted 2026-11-29).
 
 Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (incl. GPU golden-image, cook and character-demo runs), all passing in debug, release and AddressSanitizer builds.
 
@@ -101,6 +102,7 @@ Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (inc
 - [x] **MakeHuman / MPFB2 CC0 assets**: downloaded 2026-11-28 (base mesh, morphs, rig, eyes, teeth, skins, hair, clothes)
 - [x] **Approve sub-plan 01b, AI skin pipeline** ([plans/01b-ai-skin-pipeline.md](plans/01b-ai-skin-pipeline.md)) and answer its questions *(approved 2026-11-29)*
 - [ ] **Say when to start** the skin pipeline (S0 setup / S0b procedural work)
+- [ ] **Living world decisions** ([living-world.md](living-world.md) §10): C1 AI budget, C2 lethality/blood, C3 voice lines, C4 persistence scope, C5 reputation scope
 - [ ] **ufbx** source files download approval (FBX import in the cooker)
 - [ ] **Poly Haven CC0 HDRIs** download approval (lighting, M9)
 - [ ] **Khronos glTF Validator** download approval (checks M11b exports; cross-platform)
@@ -129,6 +131,7 @@ Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (inc
 - [ ] **M13** Game-ready characters: LODs, baking, NPC generator (incl. "spawn 10 cops" from role templates), 200 NPCs at 60 fps, `CharacterAPI`
 
 ### Later phases (each gets its own sub-plan first)
+- [ ] **Living world** L1–L6 ([living-world.md](living-world.md)): built inside Phases 2–7, each phase sub-plan includes its part and the street tests
 - [ ] **Phase 2** Online core: networking, dedicated server, prediction, 32 players
 - [ ] **Phase 3** The city + next-gen rendering: streaming, ray tracing, weather, time of day
 - [ ] **Phase 4** Vehicles: car physics, damage, traffic AI
