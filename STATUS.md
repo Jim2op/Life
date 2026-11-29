@@ -48,7 +48,7 @@ SDK work queued by later milestones (built CPU-side already; the GPU half waits 
 - [x] **M7c**: frame sequence of the light/medium/heavy shove, fall, get-up, knee drop (`docs/screenshots/character_demo_sequence.png`, from `sandbox --scene character --demo-script`). Still to do: per-reaction goldens compared in ctest (the demo runs in ctest with validation, but isn't image-compared yet) and a debug view of the capture point and support area.
 
 ### 0b. Clothing (user decision 2026-11-29)
-- Clothes are made **procedurally in code** by us (our own CC0 geometry, each recorded in `LICENSES.md`), so the `.glb` models in `temp models/` aren't used. The folder stays git-ignored.
+- Clothes are made **procedurally in code** by us (our own CC0 geometry, each recorded in `LICENSES.md`). The `.glb` models in `temp models/` serve as a **reference for shape and fit** of some basic garments. If any of their geometry is used directly as a base, its licence and source must be recorded first (ask the user at M11). The folder stays git-ignored.
 
 ### 0a. Living world requirements: decisions needed
 - [ ] **C1** AI budget: keep the master plan's 1.0 ms critical path (allow ~3 ms total over workers, plus a server budget) or change it?
