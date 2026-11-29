@@ -1,4 +1,4 @@
-add_executable(sandbox src/main.cpp src/scenes.cpp src/character_demo.cpp)
+add_executable(sandbox src/main.cpp src/scenes.cpp src/character_demo.cpp src/creator_preview.cpp)
 target_link_libraries(sandbox PRIVATE kiln::core kiln::math kiln::asset kiln::anim kiln::physics kiln::character kiln::platform kiln::rhi kiln::render)
 kiln_runtime_flags(sandbox)
 kiln_add_shaders(sandbox SOURCES
@@ -6,7 +6,7 @@ kiln_add_shaders(sandbox SOURCES
   ${CMAKE_SOURCE_DIR}/shaders/mesh.vs.hlsl ${CMAKE_SOURCE_DIR}/shaders/mesh.ps.hlsl
   ${CMAKE_SOURCE_DIR}/shaders/skin.cs.hlsl)
 target_compile_definitions(sandbox PRIVATE KILN_SANDBOX_SHADER_DIR="${KILN_SHADER_DIR}" KILN_SANDBOX_CACHE_DIR="${CMAKE_BINARY_DIR}"
-  KILN_SANDBOX_COOKED_DIR="${CMAKE_SOURCE_DIR}/data/cooked/makehuman")
+  KILN_SANDBOX_COOKED_DIR="${CMAKE_SOURCE_DIR}/data/cooked/makehuman" KILN_SANDBOX_SPECS_DIR="${CMAKE_SOURCE_DIR}/data/specs")
 
 # Smoke test: open a hidden window, run 10 frames, exit 0.
 add_test(NAME sandbox_smoke_10_frames COMMAND sandbox --frames 10 --hidden --scene clear)
@@ -53,6 +53,10 @@ if(TARGET cooker AND EXISTS ${CMAKE_SOURCE_DIR}/data/source/makehuman/mpfb2_data
   add_test(NAME sandbox_m3_stream_body COMMAND sandbox --frames 240 --hidden --scene body --cooked ${KILN_MH_COOKED}
            ${KILN_MH_BUDGET} --screenshot ${CMAKE_BINARY_DIR}/out/m3_body.png)
   set_tests_properties(sandbox_m3_stream_body PROPERTIES LABELS gpu FIXTURES_REQUIRED cooked_makehuman)
+  # Creator preview: DNA -> shaped body + fitted skeleton -> GPU skinning, with validation on.
+  add_test(NAME sandbox_creator_preview COMMAND sandbox --frames 60 --hidden --scene creator --dna-seed 5
+           --cooked ${KILN_MH_COOKED} --screenshot ${CMAKE_BINARY_DIR}/out/creator_preview.png)
+  set_tests_properties(sandbox_creator_preview PROPERTIES LABELS gpu FIXTURES_REQUIRED cooked_makehuman)
   add_test(NAME prepare_hot_reload COMMAND ${CMAKE_COMMAND} -E copy_directory ${KILN_MH_COOKED} ${KILN_MH_RELOAD})
   set_tests_properties(prepare_hot_reload PROPERTIES FIXTURES_REQUIRED cooked_makehuman FIXTURES_SETUP hot_reload_copy)
   add_test(NAME sandbox_m3_texture_hot_reload COMMAND sandbox --frames 200 --hidden --scene body --cooked ${KILN_MH_RELOAD}

@@ -163,6 +163,7 @@ bool parse_scene(std::string_view name, SceneKind& out) {
   else if (name == "pbr") out = SceneKind::Pbr;
   else if (name == "character") out = SceneKind::Character;
   else if (name == "body") out = SceneKind::Body;
+  else if (name == "creator") out = SceneKind::Creator;
   else return false;
   return true;
 }
@@ -182,6 +183,7 @@ bool Scene::init(const SceneInit& init, SceneKind kind) {
   device_ = init.device;
   bindless_ = init.bindless;
   character_ = init.character;
+  creator_ = init.creator;
   gpu_ = init.gpu;
   body_mesh_ = init.body_mesh;
   body_texture_ = init.body_texture;
@@ -190,6 +192,7 @@ bool Scene::init(const SceneInit& init, SceneKind kind) {
   if (kind == SceneKind::Clear) return true;
   if (kind == SceneKind::Character && character_ == nullptr) return false;
   if (kind == SceneKind::Body && gpu_ == nullptr) return false;
+  if (kind == SceneKind::Creator && (gpu_ == nullptr || creator_ == nullptr)) return false;
   rhi::GraphicsPipelineDesc pd;
   pd.color_format = init.color_format;
   if (kind == SceneKind::Triangle) {
@@ -260,8 +263,8 @@ bool Scene::build_meshes(const SceneInit& init) {
       add_draw(static_cast<uint32_t>(inst.size()), 1, false);
       inst.push_back(make_instance(Vec3{0, 0, 0.9f} - center * s, id, {s, s, s}, {0.85f, 0.85f, 0.8f}, 0.35f, 0.0f));
     }
-  } else if (kind_ == SceneKind::Body) {
-    // The streamed body: one instance in the per-frame buffer (its texture index can change on hot reload).
+  } else if (kind_ == SceneKind::Body || kind_ == SceneKind::Creator) {
+    // The body: one instance in the per-frame buffer (its texture index can change on hot reload).
     dynamic_count_ = 1;
     if (!rhi::create_buffer(*device_, size_t{kSlots} * sizeof(GpuInstance),
                             VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
@@ -301,10 +304,10 @@ bool Scene::build_meshes(const SceneInit& init) {
 void Scene::update(uint32_t slot) {
   if (dynamic_.mapped == nullptr) return;
   slot_ = slot % kSlots;
-  if (kind_ == SceneKind::Body) {
-    const render::GpuMesh* m = gpu_->mesh(body_mesh_);
+  if (kind_ == SceneKind::Body || kind_ == SceneKind::Creator) {
+    const render::GpuMesh* m = kind_ == SceneKind::Body ? gpu_->mesh(body_mesh_) : nullptr;
     const uint32_t tex = gpu_->texture(body_texture_);
-    const float lift = m != nullptr ? -m->aabb_min.y : 0.0f;  // feet on the ground
+    const float lift = kind_ == SceneKind::Creator ? creator_->floor_offset() : m != nullptr ? -m->aabb_min.y : 0.0f;  // feet on the ground
     auto* out = static_cast<GpuInstance*>(dynamic_.mapped) + slot_;
     // Untextured until the skin streams in: a neutral clay colour.
     const Vec3 color = tex != rhi::kInvalidBindless ? Vec3{1, 1, 1} : Vec3{0.7f, 0.66f, 0.62f};
@@ -329,7 +332,7 @@ void Scene::frame_camera(render::Camera& camera) const {
   if (kind_ == SceneKind::Pbr) {
     camera.position = {0.0f, 1.55f, 3.4f};
     camera.look_at({0.0f, 0.75f, 0.0f});
-  } else if (kind_ == SceneKind::Body) {
+  } else if (kind_ == SceneKind::Body || kind_ == SceneKind::Creator) {
     camera.position = {0.9f, 1.25f, 2.4f};
     camera.look_at({0.0f, 0.95f, 0.0f});
   } else if (kind_ == SceneKind::Character) {
@@ -367,6 +370,13 @@ void Scene::draw(VkCommandBuffer cmd, VkExtent2D extent, const render::Camera& c
     push.instances = draws_[d].dynamic ? dynamic_base : instances_.address;
     vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
     vkCmdDrawIndexed(cmd, draws_[d].index_count, draws_[d].instance_count, draws_[d].first_index, 0, draws_[d].first_instance);
+  }
+  if (kind_ == SceneKind::Creator) {
+    push.vertices = creator_->vertices();
+    push.instances = dynamic_base;
+    vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
+    vkCmdBindIndexBuffer(cmd, creator_->index_buffer(), 0, VK_INDEX_TYPE_UINT32);
+    vkCmdDrawIndexed(cmd, creator_->index_count(), 1, 0, 0, 0);
   }
   if (kind_ == SceneKind::Body) {
     const render::GpuMesh* m = gpu_->mesh(body_mesh_);

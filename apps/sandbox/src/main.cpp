@@ -30,7 +30,10 @@
 #include <kiln/core/version.h>
 #include <kiln/platform/window.h>
 #include <kiln/render/camera.h>
+#include <kiln/character/dna.h>
+#include <kiln/core/file.h>
 #include <kiln/render/frame_graph.h>
+#include <kiln/render/skinning.h>
 #include <kiln/render/gpu_assets.h>
 #include <kiln/rhi/bindless.h>
 #include <kiln/rhi/buffer.h>
@@ -166,7 +169,8 @@ int main(int argc, char** argv) {
   const int64_t swap_at = cl.value_int("--swap-texture-at", -1);
   const std::string swap_from(cl.value("--swap-from", ""));
   asset::AssetHandle body_mesh_handle, body_tex_handle;
-  if (kind == sandbox::SceneKind::Body) {
+  const bool streams = kind == sandbox::SceneKind::Body || kind == sandbox::SceneKind::Creator;
+  if (streams) {
     if (!jobs.init(core::JobSystem::default_extra_workers(), core::default_allocator()) || !assets.init(cooked_dir.c_str()) ||
         !gpu.init(device, bindless, assets, jobs)) {
       KILN_LOG_ERROR("sandbox", "body scene: cannot stream from %s (cook it: cooker --manifest data/cook_makehuman.json "
@@ -177,11 +181,35 @@ int main(int argc, char** argv) {
     sinit.gpu = &gpu;
     sinit.body_mesh = asset::AssetId::from_path(body_mesh_path);
     sinit.body_texture = asset::AssetId::from_path(body_tex_path);
-    body_mesh_handle = assets.request(sinit.body_mesh, asset::Priority::High);
+    if (kind == sandbox::SceneKind::Body) body_mesh_handle = assets.request(sinit.body_mesh, asset::Priority::High);
     body_tex_handle = assets.request(sinit.body_texture, asset::Priority::Normal);
   }
+  // Creator scene: DNA -> body + skeleton -> GPU skinning (M8a/M5).
+  sandbox::CreatorPreview creator;
+  if (kind == sandbox::SceneKind::Creator) {
+    if (!creator.init(device, bindless.layout(), shader_dir.c_str(), pipeline_cache.handle(), cooked_dir.c_str(),
+                      std::string(cl.value("--specs", KILN_SANDBOX_SPECS_DIR)).c_str()))
+      return 1;
+    const std::string dna_path(cl.value("--dna", ""));
+    if (!dna_path.empty()) {
+      core::Blob b;
+      character::CharacterDNA d;
+      if (core::read_file(dna_path.c_str(), core::default_allocator(), b) != core::FileError::None ||
+          character::dna_from_json(reinterpret_cast<const char*>(b.data()), b.size(), d) != character::DnaError::None) {
+        KILN_LOG_ERROR("sandbox", "cannot load DNA %s", dna_path.c_str());
+        return 1;
+      }
+      creator.set_dna(d);
+    } else if (cl.has("--dna-seed")) {
+      creator.randomize(static_cast<uint64_t>(cl.value_int("--dna-seed", 1)));
+    }
+    sinit.creator = &creator;
+      }
   sandbox::Scene scene;
-  if (!scene.init(sinit, kind)) return 1;
+  if (!scene.init(sinit, kind)) {
+    KILN_LOG_ERROR("sandbox", "scene init failed");
+    return 1;
+  }
   pipeline_cache.save();
 
   render::Camera camera;
@@ -221,6 +249,10 @@ int main(int argc, char** argv) {
         std::printf("Frame %lld: replaced %s (hot reload test)\n", static_cast<long long>(frame), target.c_str());
       }
     }
+    if (kind == sandbox::SceneKind::Creator && window.input().pressed(platform::Key::R)) {
+      static uint64_t next_seed = 1;
+      creator.randomize(next_seed++);  // a new random character
+    }
     if (kind == sandbox::SceneKind::Character) {
       using platform::Key;
       const platform::InputState& in = window.input();
@@ -252,7 +284,9 @@ int main(int argc, char** argv) {
     }
 
     rhi::FrameRing::Frame* f = frames.begin();
-    if (f == nullptr) return 1;
+    if (f == nullptr) {
+          return 1;
+    }
     uint32_t image = 0;
     const rhi::SwapResult acquired = swapchain.acquire(f->image_available, image);
     if (acquired == rhi::SwapResult::OutOfDate) {
@@ -261,13 +295,15 @@ int main(int argc, char** argv) {
       ++recreations;
       continue;
     }
-    if (acquired == rhi::SwapResult::Error) return 1;
+    if (acquired == rhi::SwapResult::Error) {
+          return 1;
+    }
     const auto work_start = std::chrono::steady_clock::now();
 
     const bool last = max_frames > 0 && frame == max_frames - 1;
     const bool capture = want_shot && last && swapchain.can_copy_from();
     bindless.begin_frame(frames.frame_number());
-    if (kind == sandbox::SceneKind::Body) {
+    if (streams) {
       ZoneScopedN("Streaming");
       const auto s0 = std::chrono::steady_clock::now();
       assets.update(1.5);  // streaming budget per frame (ms)
@@ -310,10 +346,19 @@ int main(int argc, char** argv) {
       shot_format = swapchain.format();
       shot_taken = true;
     }
-    if (!graph.compile(&device)) return 1;
+    if (!graph.compile(&device)) {
+          return 1;
+    }
     bindless.bind(f->cmd);
+    if (kind == sandbox::SceneKind::Creator) {
+      const uint32_t slot = static_cast<uint32_t>(frames.frame_number() % render::SkinnedMesh::kFrames);
+      creator.update(static_cast<float>(frame) / 60.0f, slot);
+      creator.record(f->cmd, slot);  // skinning compute, before the frame graph's rendering
+    }
     graph.execute(f->cmd);
-    if (!frames.submit(*f, swapchain.render_finished(image))) return 1;
+    if (!frames.submit(*f, swapchain.render_finished(image))) {
+          return 1;
+    }
     {
       const double work = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - work_start).count();
       if (frame >= 3 && work > max_work_ms) {  // the first frames compile/allocate transients
@@ -394,9 +439,10 @@ int main(int argc, char** argv) {
   if (exit_code == 0 && device.validation_errors() > 0) exit_code = 2;
   graph.shutdown(device);
   scene.shutdown();
+  creator.shutdown();
   demo.shutdown();
-  if (kind == sandbox::SceneKind::Body) {
-    assets.release(body_mesh_handle);
+  if (streams) {
+    if (kind == sandbox::SceneKind::Body) assets.release(body_mesh_handle);  // the creator scene streams the texture only
     assets.release(body_tex_handle);
     assets.shutdown();  // runs the unload hooks, so before the GPU side goes away
     gpu.shutdown();

@@ -138,6 +138,10 @@ Tests: character tests (debug and server-debug) plus `test_shape_mesh.cpp`, whic
 - **Some MakeHuman face targets fold their own geometry at full strength** (ears, mouth corners). Those 26 face sliders have measured limits in the catalogue (largest strength with no fold, minus 10%). Re-measure with the skipped "safe ranges" test after changing the base mesh.
 - **Honest note:** the fold repair can move a few vertices by up to ~17 mm in rare random DNAs and ~23 mm at the female all-minimum corner. That's fine for the numeric checks but should be looked at visually at the M9/M12 review gates.
 
+- **Creator preview on screen** (2026-11-29, sandbox `--scene creator [--dna file.json | --dna-seed N]`, R = new random character): DNA → shape solver + body builder (CPU) → skeleton fitter → GPU dual-quaternion skinning every frame with a gentle idle motion → mesh pass. Four DNAs side by side in `docs/screenshots/creator_preview_dna.png`. 0 validation errors (debug, sync on). ctest `sandbox_creator_preview` (GPU). Placeholder skin texture and no eyes yet: skin tone, the skin shader and eyes are M9.
+
+- **Regression found 2026-11-29 (open):** `sandbox_m3_texture_hot_reload` fails when the whole GPU suite runs (passes alone): one frame spends ~136 ms of streaming work when the body mesh finishes loading (M3 limit: 2 ms). Cause: the body `.kmesh` grew to 72 MB when every catalogue target (1,084, mostly dense macro targets) was cooked into it (commit `7f1c257`). Fix planned next: keep the shape-morph data in a separate CPU-side asset (only the body builder needs it), so the streamed GPU mesh stays small, and check where the frame-thread time goes with Tracy.
+
 ### Still to do in M8
 - Rolling resistance in kiln::physics, then make the 1000-DNA ragdoll drop check pass.
 - Pose-space correctives (deferred, see above).

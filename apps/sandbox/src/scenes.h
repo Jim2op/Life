@@ -7,8 +7,10 @@
 //              cooked test mesh if one was given with --mesh (M2 "mesh with basic PBR")
 //   character  the active-ragdoll character demo (character_demo.h)
 //   body       the cooked MakeHuman body + skin, streamed through AssetManager/GpuAssets (M3)
+//   creator    the character pipeline: DNA -> shaped body + fitted skeleton -> GPU skinning (creator_preview.h)
 
 #include "character_demo.h"
+#include "creator_preview.h"
 
 #include <kiln/render/camera.h>
 #include <kiln/render/gpu_assets.h>
@@ -21,7 +23,7 @@
 
 namespace kiln::sandbox {
 
-enum class SceneKind { Clear, Triangle, Pbr, Character, Body };
+enum class SceneKind { Clear, Triangle, Pbr, Character, Body, Creator };
 bool parse_scene(std::string_view name, SceneKind& out);
 
 struct SceneInit {
@@ -33,7 +35,8 @@ struct SceneInit {
   const char* shader_dir = nullptr;
   const char* mesh_path = nullptr;  // optional cooked .kmesh for the pbr scene
   CharacterDemo* character = nullptr;  // required for SceneKind::Character
-  render::GpuAssets* gpu = nullptr;    // required for SceneKind::Body
+  render::GpuAssets* gpu = nullptr;    // required for SceneKind::Body and Creator (skin texture)
+  CreatorPreview* creator = nullptr;   // required for SceneKind::Creator
   asset::AssetId body_mesh, body_texture;
 };
 
@@ -45,7 +48,9 @@ class Scene {
   bool init(const SceneInit& init, SceneKind kind);
   void shutdown();
   SceneKind kind() const { return kind_; }
-  bool needs_depth() const { return kind_ == SceneKind::Pbr || kind_ == SceneKind::Character || kind_ == SceneKind::Body; }
+  bool needs_depth() const {
+    return kind_ == SceneKind::Pbr || kind_ == SceneKind::Character || kind_ == SceneKind::Body || kind_ == SceneKind::Creator;
+  }
   // Writes this frame's moving instances (the character's body parts) into slot `slot`.
   void update(uint32_t slot);
   // Records the scene's draws inside an already begun rendering scope.
@@ -64,6 +69,7 @@ class Scene {
   rhi::Device* device_ = nullptr;
   rhi::BindlessHeap* bindless_ = nullptr;
   CharacterDemo* character_ = nullptr;
+  CreatorPreview* creator_ = nullptr;
   render::GpuAssets* gpu_ = nullptr;
   asset::AssetId body_mesh_, body_texture_;
   const char* shader_dir_ = ".";
