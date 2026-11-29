@@ -177,6 +177,11 @@ bool CreatorPreview::set_dna(const character::CharacterDNA& dna) {
   // key press, so wait for the device rather than double-buffering the rest buffer.
   vkDeviceWaitIdle(device_->device());
   skinner_.set_rest(skinned_, rest_.data());
+  // Modesty clothes depend on the body: re-apply the outfit when that changes.
+  if (garment_defs_.size() > 0 && (female_ != (dna_.sex >= 0.5f) || !outfit_applied_)) {
+    outfit_applied_ = true;
+    return apply_outfit();
+  }
   refit_garments();
   return true;
 }
@@ -232,7 +237,21 @@ void CreatorPreview::update_visibility() {
 }
 
 bool CreatorPreview::set_outfit(const char* const* ids, uint32_t count) {
-  ZoneScopedN("CreatorPreview::set_outfit");
+  requested_.clear();
+  for (uint32_t i = 0; i < count; ++i) {
+    character::DnaId id;
+    if (!id.set(ids[i])) continue;
+    if (!character::find_garment(garment_defs_, id.view())) KILN_LOG_WARN("creator", "unknown garment '%s'", ids[i]);
+    else requested_.push_back(id);
+  }
+  return apply_outfit();
+}
+
+bool CreatorPreview::apply_outfit() {
+  ZoneScopedN("CreatorPreview::apply_outfit");
+  core::Array<const character::GarmentDef*> wear;
+  female_ = dna_.sex >= 0.5f;
+  character::worn_garments(garment_defs_, requested_.data(), static_cast<uint32_t>(requested_.size()), dna_.sex, wear);
   vkDeviceWaitIdle(device_->device());
   for (uint32_t g = 0; g < worn_count_; ++g) {
     skinner_.destroy(worn_[g].skinned);
@@ -241,12 +260,8 @@ bool CreatorPreview::set_outfit(const char* const* ids, uint32_t count) {
   }
   worn_count_ = 0;
   const asset::ArrayView<asset::PackedSkin> body_skin = mesh_.skin();
-  for (uint32_t i = 0; i < count && worn_count_ < kMaxGarments; ++i) {
-    const character::GarmentDef* def = character::find_garment(garment_defs_, ids[i]);
-    if (!def) {
-      KILN_LOG_WARN("creator", "unknown garment '%s'", ids[i]);
-      continue;
-    }
+  for (uint32_t i = 0; i < wear.size() && worn_count_ < kMaxGarments; ++i) {
+    const character::GarmentDef* def = wear[i];
     Worn& w = worn_[worn_count_];
     if (!character::build_garment(*def, garment_body_, w.mesh)) continue;
     w.def = def;
@@ -266,7 +281,7 @@ bool CreatorPreview::set_outfit(const char* const* ids, uint32_t count) {
     if (!skinner_.create(sd, w.skinned) ||
         !rhi::create_buffer(*device_, w.mesh.indices.size() * 4, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, rhi::MemoryUsage::Upload,
                             w.indices)) {
-      KILN_LOG_ERROR("creator", "garment '%s': GPU buffers failed", ids[i]);
+      KILN_LOG_ERROR("creator", "garment '%s': GPU buffers failed", def->id.s);
       return false;
     }
     ++worn_count_;
@@ -279,7 +294,7 @@ bool CreatorPreview::set_outfit(const char* const* ids, uint32_t count) {
 void CreatorPreview::next_outfit() {
   static const char* const kOutfits[][6] = {
       {"tshirt", "jeans", "socks", "sneakers", nullptr, nullptr},
-      {"bikini_top", "bikini_bottom", nullptr, nullptr, nullptr, nullptr},
+      {"swimsuit_full", nullptr, nullptr, nullptr, nullptr, nullptr},
       {"tank_top", "shorts", "sneakers", nullptr, nullptr, nullptr},
       {"briefs", "longsleeve", "leggings", "socks", nullptr, nullptr},
       {"briefs", "tshirt", "hoodie", "vest", "jeans", "sneakers"},
@@ -295,9 +310,12 @@ void CreatorPreview::next_outfit() {
 CreatorPreview::GarmentDraw CreatorPreview::garment_draw(uint32_t i) const {
   const Worn& w = worn_[i];
   GarmentDraw d{w.skinned.out.address, w.indices.buffer, w.index_count, {w.def->color[0], w.def->color[1], w.def->color[2]},
-                w.def->roughness};
+                w.def->roughness, w.def->texture.s, w.def->uv_scale};
   return d;
 }
+
+uint32_t CreatorPreview::texture_count() const { return static_cast<uint32_t>(garment_defs_.size()); }
+const char* CreatorPreview::texture_path(uint32_t i) const { return garment_defs_[i].texture.s; }
 
 void CreatorPreview::randomize(uint64_t seed) {
   Rng r{seed};

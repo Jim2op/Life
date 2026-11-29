@@ -37,7 +37,8 @@ class CreatorPreview {
   // Records the skinning compute pass (outside any rendering scope).
   void record(VkCommandBuffer cmd, uint32_t frame) const;
 
-  // Outfit: garment ids from data/defs/garments.json (unknown ids are skipped with a warning).
+  // Outfit: garment ids from data/defs/garments.json (unknown ids are skipped with a warning). The
+  // modesty base clothes (briefs; a sports top on female bodies) are always added underneath.
   bool set_outfit(const char* const* ids, uint32_t count);
   void next_outfit();  // cycles a few preset outfits
 
@@ -47,7 +48,12 @@ class CreatorPreview {
     uint32_t index_count;
     float color[3];
     float roughness;
+    const char* texture;  // cooked path or ""
+    float uv_scale;
   };
+  // Every fabric texture the garment library uses (cooked paths), for the scene to stream.
+  uint32_t texture_count() const;
+  const char* texture_path(uint32_t i) const;
   static constexpr uint32_t kMaxGarments = 8;
   uint32_t garment_count() const { return worn_count_; }
   GarmentDraw garment_draw(uint32_t i) const;
@@ -97,6 +103,10 @@ class CreatorPreview {
   Worn worn_[kMaxGarments];
   uint32_t worn_count_ = 0;
   uint32_t outfit_index_ = 0;
+  core::Array<character::DnaId> requested_;  // the outfit as asked for (without modesty pieces)
+  bool female_ = false;                      // modesty set currently applied
+  bool outfit_applied_ = false;
+  bool apply_outfit();
   core::Array<math::Vec3> normals_;
   core::Array<math::Vec3> gpos_, gnrm_;
   float floor_offset_ = 0, height_ = 0;

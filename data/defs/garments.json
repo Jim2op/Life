@@ -1,5 +1,5 @@
 {
- "about": "Procedural garments (engine/character/garment.h): generated in code from the body mesh by these coverage rules. Our own CC0 data. Coverage reference for the bikini top: the user's models in temp models/ (shape reference only, no geometry used).",
+ "about": "Procedural garments (engine/character/garment.h): generated in code from the body mesh by these coverage rules. Our own CC0 data. Fabric textures: ambientCG CC0 (tools/scripts/fetch_fabrics.py), tinted by `color`. \"modesty\": base clothes every character always wears under any outfit (\"always\", or \"female\" for DNA sex >= 0.5); they can't be removed.",
  "garments": [
   {
    "id": "briefs",
@@ -8,9 +8,9 @@
    "layer": 1,
    "thickness": 0.0012,
    "color": [
-    0.85,
-    0.85,
-    0.86
+    0.88,
+    0.88,
+    0.9
    ],
    "roughness": 0.8,
    "cover": [
@@ -27,70 +27,126 @@
      "joint": "thigh_r",
      "y_from": -0.11
     }
-   ]
+   ],
+   "texture": "textures/fabric_knit.ktex",
+   "uv_scale": 14,
+   "modesty": "always"
   },
   {
-   "id": "bikini_top",
-   "name": "Bikini top",
+   "id": "sports_top",
+   "name": "Sports top",
    "slot": "underwear",
    "layer": 1,
    "thickness": 0.0015,
+   "modesty": "female",
+   "texture": "textures/fabric_knit.ktex",
+   "uv_scale": 14,
    "color": [
-    0.75,
-    0.12,
-    0.16
+    0.85,
+    0.85,
+    0.88
    ],
-   "roughness": 0.55,
+   "roughness": 0.7,
    "cover": [
     {
-     "joint": "breast_l",
-     "min_weight": 0.3
+     "joint": "breast_l"
     },
     {
-     "joint": "breast_r",
-     "min_weight": 0.3
+     "joint": "breast_r"
     },
     {
      "joint": "spine_03",
      "ref": "breast_l",
-     "y_from": -0.07,
-     "y_to": 0.035
+     "y_from": -0.09,
+     "y_to": 0.06
     },
     {
      "joint": "spine_02",
      "ref": "breast_l",
-     "y_from": -0.07,
-     "y_to": 0.035
+     "y_from": -0.09,
+     "y_to": 0.06
+    },
+    {
+     "joint": "clavicle_l",
+     "ref": "breast_l",
+     "y_from": -0.09,
+     "y_to": 0.06
+    },
+    {
+     "joint": "clavicle_r",
+     "ref": "breast_l",
+     "y_from": -0.09,
+     "y_to": 0.06
     }
    ]
   },
   {
-   "id": "bikini_bottom",
-   "name": "Bikini bottom",
-   "slot": "underwear",
-   "layer": 1,
-   "thickness": 0.0015,
+   "id": "swimsuit_full",
+   "name": "Full-body swimsuit",
+   "slot": "base",
+   "layer": 2,
+   "thickness": 0.002,
    "color": [
-    0.75,
     0.12,
-    0.16
+    0.28,
+    0.65
    ],
-   "roughness": 0.55,
+   "roughness": 0.4,
    "cover": [
     {
      "joint": "pelvis",
-     "y_from": -1.0,
-     "y_to": 0.02
+     "y_from": -1.0
     },
     {
-     "joint": "thigh_l",
-     "y_from": -0.085
+     "joint": "spine_01"
     },
     {
-     "joint": "thigh_r",
-     "y_from": -0.085
+     "joint": "spine_02"
+    },
+    {
+     "joint": "spine_03"
+    },
+    {
+     "joint": "clavicle_l"
+    },
+    {
+     "joint": "clavicle_r"
+    },
+    {
+     "joint": "neck_01",
+     "to": 0.35
+    },
+    {
+     "joint": "upperarm_l"
+    },
+    {
+     "joint": "upperarm_r"
+    },
+    {
+     "joint": "lowerarm_l",
+     "to": 0.96
+    },
+    {
+     "joint": "lowerarm_r",
+     "to": 0.96
+    },
+    {
+     "joint": "thigh_l"
+    },
+    {
+     "joint": "thigh_r"
+    },
+    {
+     "joint": "calf_l",
+     "to": 0.95
+    },
+    {
+     "joint": "calf_r",
+     "to": 0.95
     }
-   ]
+   ],
+   "texture": "textures/fabric_knit.ktex",
+   "uv_scale": 14
   },
   {
    "id": "tank_top",
@@ -99,9 +155,9 @@
    "layer": 2,
    "thickness": 0.0018,
    "color": [
-    0.92,
-    0.92,
-    0.9
+    0.95,
+    0.95,
+    0.93
    ],
    "roughness": 0.85,
    "cover": [
@@ -119,7 +175,9 @@
      "joint": "spine_03",
      "to": 0.75
     }
-   ]
+   ],
+   "texture": "textures/fabric_cotton.ktex",
+   "uv_scale": 12
   },
   {
    "id": "tshirt",
@@ -128,9 +186,9 @@
    "layer": 2,
    "thickness": 0.002,
    "color": [
-    0.1,
-    0.11,
-    0.13
+    0.16,
+    0.17,
+    0.2
    ],
    "roughness": 0.9,
    "cover": [
@@ -165,7 +223,9 @@
      "joint": "upperarm_r",
      "to": 0.45
     }
-   ]
+   ],
+   "texture": "textures/fabric_cotton.ktex",
+   "uv_scale": 12
   },
   {
    "id": "longsleeve",
@@ -174,9 +234,9 @@
    "layer": 2,
    "thickness": 0.002,
    "color": [
-    0.55,
-    0.13,
-    0.12
+    0.6,
+    0.16,
+    0.14
    ],
    "roughness": 0.9,
    "cover": [
@@ -217,7 +277,9 @@
      "joint": "lowerarm_r",
      "to": 0.9
     }
-   ]
+   ],
+   "texture": "textures/fabric_cotton.ktex",
+   "uv_scale": 12
   },
   {
    "id": "hoodie",
@@ -226,9 +288,9 @@
    "layer": 3,
    "thickness": 0.004,
    "color": [
-    0.32,
-    0.35,
-    0.4
+    0.42,
+    0.45,
+    0.5
    ],
    "roughness": 0.95,
    "cover": [
@@ -269,7 +331,9 @@
      "joint": "lowerarm_r",
      "to": 0.95
     }
-   ]
+   ],
+   "texture": "textures/fabric_wool.ktex",
+   "uv_scale": 10
   },
   {
    "id": "vest",
@@ -278,9 +342,9 @@
    "layer": 4,
    "thickness": 0.008,
    "color": [
-    0.12,
-    0.2,
-    0.14
+    0.35,
+    0.55,
+    0.4
    ],
    "roughness": 0.6,
    "cover": [
@@ -298,7 +362,9 @@
      "joint": "spine_03",
      "to": 0.85
     }
-   ]
+   ],
+   "texture": "textures/fabric_polyester.ktex",
+   "uv_scale": 10
   },
   {
    "id": "shorts",
@@ -307,9 +373,9 @@
    "layer": 2,
    "thickness": 0.0025,
    "color": [
-    0.2,
-    0.3,
-    0.45
+    0.75,
+    0.8,
+    0.9
    ],
    "roughness": 0.85,
    "cover": [
@@ -326,7 +392,9 @@
      "joint": "thigh_r",
      "to": 0.45
     }
-   ]
+   ],
+   "texture": "textures/fabric_denim.ktex",
+   "uv_scale": 10
   },
   {
    "id": "jeans",
@@ -335,9 +403,9 @@
    "layer": 2,
    "thickness": 0.003,
    "color": [
-    0.12,
-    0.18,
-    0.32
+    1.0,
+    1.0,
+    1.0
    ],
    "roughness": 0.85,
    "cover": [
@@ -360,7 +428,9 @@
      "joint": "calf_r",
      "to": 0.93
     }
-   ]
+   ],
+   "texture": "textures/fabric_denim.ktex",
+   "uv_scale": 10
   },
   {
    "id": "leggings",
@@ -369,9 +439,9 @@
    "layer": 1,
    "thickness": 0.0012,
    "color": [
-    0.05,
-    0.05,
-    0.06
+    0.12,
+    0.12,
+    0.14
    ],
    "roughness": 0.45,
    "cover": [
@@ -394,7 +464,9 @@
      "joint": "calf_r",
      "to": 0.97
     }
-   ]
+   ],
+   "texture": "textures/fabric_sport.ktex",
+   "uv_scale": 14
   },
   {
    "id": "socks",
@@ -403,9 +475,9 @@
    "layer": 1,
    "thickness": 0.0012,
    "color": [
-    0.9,
-    0.9,
-    0.9
+    0.95,
+    0.95,
+    0.95
    ],
    "roughness": 0.95,
    "cover": [
@@ -429,7 +501,9 @@
     {
      "joint": "ball_r"
     }
-   ]
+   ],
+   "texture": "textures/fabric_knit.ktex",
+   "uv_scale": 16
   },
   {
    "id": "sneakers",
@@ -438,9 +512,9 @@
    "layer": 3,
    "thickness": 0.006,
    "color": [
-    0.85,
-    0.85,
-    0.82
+    0.95,
+    0.95,
+    0.92
    ],
    "roughness": 0.6,
    "cover": [
@@ -464,7 +538,9 @@
     {
      "joint": "ball_r"
     }
-   ]
+   ],
+   "texture": "textures/fabric_polyester.ktex",
+   "uv_scale": 12
   }
  ]
 }

@@ -313,8 +313,9 @@ void Scene::update(uint32_t slot) {
     if (kind_ == SceneKind::Creator)
       for (uint32_t g = 0; g < creator_->garment_count(); ++g) {
         const CreatorPreview::GarmentDraw d = creator_->garment_draw(g);
+        const uint32_t ftex = d.texture[0] ? gpu_->texture(asset::AssetId::from_path(d.texture)) : rhi::kInvalidBindless;
         out[1 + g] = make_instance({0, lift, 0}, Quat::identity(), {1, 1, 1}, {d.color[0], d.color[1], d.color[2]},
-                                   d.roughness, 0.0f);
+                                   d.roughness, 0.0f, ftex, ftex != rhi::kInvalidBindless ? d.uv_scale : 1.0f);
       }
     // Untextured until the skin streams in: a neutral clay colour.
     const Vec3 color = tex != rhi::kInvalidBindless ? Vec3{1, 1, 1} : Vec3{0.7f, 0.66f, 0.62f};

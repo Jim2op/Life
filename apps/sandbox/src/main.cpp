@@ -187,6 +187,7 @@ int main(int argc, char** argv) {
   }
   // Creator scene: DNA -> body + skeleton -> GPU skinning (M8a/M5).
   sandbox::CreatorPreview creator;
+  std::vector<asset::AssetHandle> fabric_handles;
   if (kind == sandbox::SceneKind::Creator) {
     if (!creator.init(device, bindless.layout(), shader_dir.c_str(), pipeline_cache.handle(), cooked_dir.c_str(),
                       std::string(cl.value("--specs", KILN_SANDBOX_SPECS_DIR)).c_str()))
@@ -218,6 +219,12 @@ int main(int argc, char** argv) {
       std::vector<const char*> ptrs;
       for (const std::string& id : ids) ptrs.push_back(id.c_str());
       if (!creator.set_outfit(ptrs.data(), static_cast<uint32_t>(ptrs.size()))) return 1;
+    }
+    // Stream every fabric texture the garment library uses (each is a 1K map: a few MB).
+    for (uint32_t t = 0; t < creator.texture_count(); ++t) {
+      const char* path = creator.texture_path(t);
+      if (path[0] == 0) continue;
+      fabric_handles.push_back(assets.request(asset::AssetId::from_path(path), asset::Priority::Normal));
     }
     sinit.creator = &creator;
       }
@@ -461,6 +468,7 @@ int main(int argc, char** argv) {
   if (streams) {
     if (kind == sandbox::SceneKind::Body) assets.release(body_mesh_handle);  // the creator scene streams the texture only
     assets.release(body_tex_handle);
+    for (const asset::AssetHandle& h : fabric_handles) assets.release(h);
     assets.shutdown();  // runs the unload hooks, so before the GPU side goes away
     gpu.shutdown();
     jobs.shutdown();

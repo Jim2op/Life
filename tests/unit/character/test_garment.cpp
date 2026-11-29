@@ -62,6 +62,8 @@ TEST_CASE("garment: every garment in the library builds a closed shell over its 
     return;
   }
   CHECK(f.defs.size() >= 12);
+  CHECK(find_garment(f.defs, "swimsuit_full") != nullptr);
+  CHECK(find_garment(f.defs, "bikini_top") == nullptr);
   for (const GarmentDef& d : f.defs) {
     GarmentMesh m;
     REQUIRE_MESSAGE(build_garment(d, f.body, m), d.id.view());
@@ -139,4 +141,31 @@ TEST_CASE("garment: fitted garments sit outside the shaped skin by their offset,
   REQUIRE(build_garment(*d, f.body, m2));
   REQUIRE(m2.indices.size() == m.indices.size());
   CHECK(std::memcmp(m.indices.data(), m2.indices.data(), m.indices.size() * 4) == 0);
+}
+
+TEST_CASE("garment: modesty base clothes are always worn and can't be removed") {
+  Fixture& f = fx();
+  if (!f.ok) return;
+  core::Array<const GarmentDef*> wear;
+  auto ids = [&]() {
+    std::string s;
+    for (const GarmentDef* d : wear) s += std::string(d->id.view()) + " ";
+    return s;
+  };
+  // Nothing requested: a male body still wears briefs; a female body briefs + sports top.
+  worn_garments(f.defs, nullptr, 0, 0.0f, wear);
+  CHECK(ids() == "briefs ");
+  worn_garments(f.defs, nullptr, 0, 1.0f, wear);
+  CHECK(ids() == "briefs sports_top ");
+  // Requested garments go on top; a requested modesty piece isn't doubled.
+  DnaId req[3];
+  req[0].set("jeans");
+  req[1].set("briefs");
+  req[2].set("not_a_garment");
+  worn_garments(f.defs, req, 3, 0.7f, wear);
+  CHECK(ids() == "sports_top jeans briefs ");
+  // The swimsuit replaced the bikini (user decision 2026-11-29).
+  CHECK(find_garment(f.defs, "swimsuit_full") != nullptr);
+  CHECK(find_garment(f.defs, "bikini_top") == nullptr);
+  CHECK(find_garment(f.defs, "bikini_bottom") == nullptr);
 }

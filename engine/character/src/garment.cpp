@@ -145,6 +145,22 @@ bool load_garments(const char* json, size_t size, const GarmentBody& body, core:
     d.layer = static_cast<uint32_t>(num(g, "layer", 2.0f));
     d.thickness = num(g, "thickness", d.thickness);
     d.roughness = num(g, "roughness", d.roughness);
+    d.uv_scale = num(g, "uv_scale", 1.0f);
+    if (const char* m = yyjson_get_str(yyjson_obj_get(g, "modesty"))) {
+      const std::string_view mv(m);
+      if (mv == "always") d.modesty = Modesty::Always;
+      else if (mv == "female") d.modesty = Modesty::Female;
+      else {
+        why = "garment: modesty must be \"always\" or \"female\"";
+        break;
+      }
+    }
+    if (const char* tex = yyjson_get_str(yyjson_obj_get(g, "texture"))) {
+      if (!d.texture.set(tex)) {
+        why = "garment: texture path too long";
+        break;
+      }
+    }
     if (yyjson_val* c = yyjson_obj_get(g, "color"))
       for (int k = 0; k < 3; ++k) d.color[k] = static_cast<float>(yyjson_get_num(yyjson_arr_get(c, static_cast<size_t>(k))));
     size_t ri, rn;
@@ -188,6 +204,22 @@ const GarmentDef* find_garment(const core::Array<GarmentDef>& defs, std::string_
   for (const GarmentDef& d : defs)
     if (d.id.view() == id) return &d;
   return nullptr;
+}
+
+void worn_garments(const core::Array<GarmentDef>& defs, const DnaId* requested, uint32_t count, float sex,
+                   core::Array<const GarmentDef*>& out) {
+  out.clear();
+  auto requested_has = [&](std::string_view id) {
+    for (uint32_t i = 0; i < count; ++i)
+      if (requested[i].view() == id) return true;
+    return false;
+  };
+  for (const GarmentDef& d : defs) {
+    const bool applies = d.modesty == Modesty::Always || (d.modesty == Modesty::Female && sex >= 0.5f);
+    if (applies && !requested_has(d.id.view())) out.push_back(&d);
+  }
+  for (uint32_t i = 0; i < count; ++i)
+    if (const GarmentDef* d = find_garment(defs, requested[i].view())) out.push_back(d);
 }
 
 bool build_garment(const GarmentDef& def, const GarmentBody& body, GarmentMesh& out) {
