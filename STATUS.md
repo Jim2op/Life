@@ -16,6 +16,7 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M7c: Procedural reactions | **In progress**: all numeric checks pass; reactions render in the character demo; per-reaction golden comparison still to do |
 | M8a: character model (creator) | **In progress**: DNA, catalogues, shape solver, body builder, rig landmarks + skeleton fitter and skin weights done; the photoreal upgrade next (pose-space correctives deferred, see M8 section) |
 | M8b: character physics (engine pass, later) | **Deferred** (user decision 2026-11-29, creator first): physics proxy builder is written; its 1000-DNA drop check fails 411/1000 and needs rolling resistance in kiln::physics |
+| Photoreal upgrade (from M8) | Moved to the end, after M11 (user decision 2026-11-29) |
 | M9–M11 (model parts) | Next, creator-first order (sub-plan 01 "Creator-first order"); M10 hair sim and M11 Verlet/ragdoll items deferred to the engine physics pass |
 | M11b–M13 | Not started |
 | Living world requirements (`docs/living-world.md`) | **Adopted 2026-11-29** as a cross-phase requirement (L1–L6 placed in Phases 2–7). No work starts from it directly. Conflicts C1/C2/C4 and questions C3/C5 wait for you |
@@ -45,6 +46,9 @@ SDK work queued by later milestones (built CPU-side already; the GPU half waits 
 - [ ] **M7**: golden screenshot sequence of a ragdoll fall: the character demo now renders falls (`docs/screenshots/character_demo_sequence.png`); still to do: a dedicated M7 limp-ragdoll drop sequence as goldens, and debug-line rendering of bodies and joints.
 - [ ] **M7b**: golden frame sequence of a run cycle with jiggle; sandbox debug view of jiggle offsets (lines).
 - [x] **M7c**: frame sequence of the light/medium/heavy shove, fall, get-up, knee drop (`docs/screenshots/character_demo_sequence.png`, from `sandbox --scene character --demo-script`). Still to do: per-reaction goldens compared in ctest (the demo runs in ctest with validation, but isn't image-compared yet) and a debug view of the capture point and support area.
+
+### 0b. Your clothing models
+- [ ] When M11 starts: the **licence and source** of the models in `temp models/` (two `.glb` bikini tops so far). The asset rules need a `LICENSES.md` row before they ship. The folder is git-ignored until then.
 
 ### 0a. Living world requirements: decisions needed
 - [ ] **C1** AI budget: keep the master plan's 1.0 ms critical path (allow ~3 ms total over workers, plus a server budget) or change it?

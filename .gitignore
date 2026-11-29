@@ -16,3 +16,6 @@ CMakeUserPresets.json
 # Local Claude settings
 /.claude/settings.local.json
 /data/source/makehuman/
+
+# User-supplied models waiting to be converted (licence/source needed before they ship)
+/temp models/
