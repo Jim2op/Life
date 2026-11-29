@@ -14,7 +14,7 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M7: Physics part 2 (joints, ragdoll, active ragdoll) | **In progress**: all physics checks pass on every preset; only the golden screenshot sequence of a fall waits on the SDK |
 | M7b: Secondary motion (jiggle) | **In progress**: all numeric checks pass on every preset; golden run-cycle frames wait on the SDK |
 | M7c: Procedural reactions | **In progress**: all numeric checks pass; reactions render in the character demo; per-reaction golden comparison still to do |
-| M8a: character model (creator) | **In progress**: DNA, catalogues, shape solver, body builder, rig landmarks + skeleton fitter done; skin weights (rig builder) and the photoreal upgrade next |
+| M8a: character model (creator) | **In progress**: DNA, catalogues, shape solver, body builder, rig landmarks + skeleton fitter and skin weights done; the photoreal upgrade next (pose-space correctives deferred, see M8 section) |
 | M8b: character physics (engine pass, later) | **Deferred** (user decision 2026-11-29, creator first): physics proxy builder is written; its 1000-DNA drop check fails 411/1000 and needs rolling resistance in kiln::physics |
 | M9–M11 (model parts) | Next, creator-first order (sub-plan 01 "Creator-first order"); M10 hair sim and M11 Verlet/ragdoll items deferred to the engine physics pass |
 | M11b–M13 | Not started |
@@ -107,6 +107,8 @@ Started 2026-11-29 at the user's request. Done so far (all headless-safe, in `en
 - **Rig landmarks** (`.krig`, new asset type `Rig`, cooked by a new `rig` cook entry): every spec joint and socket resolved to MakeHuman vertices (MPFB2 CUBE/MEAN/VERTEX placements, including the joint-helper cubes the body mesh leaves out; lerps resolved in passes) with one delta per morph target. `mh_base.krig`: 77 joints, 14 sockets, 27,410 deltas, 663 KB.
 - **SkeletonFitter** (`fit.h`): joints = base + Σ weight × delta with the body's morph weights; fitted `anim::Skeleton` with identity rest rotations (local rest = translation to the parent).
 - **Physics proxy builder** (`proxy.h`): 17 bodies (pelvis, spine ×3, head + neck, upper arms, forearms, hands, thighs, calves, feet) fitted to the shaped mesh (nearest-segment flesh → capsule radii and box sizes; pelvis box from the hip joints); total mass = enclosed mesh volume × tissue density (muscle denser, fat lighter); segment masses from de Leva (1996) tables blended by sex, then jointed neighbours kept within a 3:1 mass ratio for the solver; human joint limits; motor torque scales with mass and muscle; stable `physics.json` text. `IPhysicsCharacter` interface, implemented by `Ragdoll`.
+- **Skin weights** (rig builder step, in the cooker: mesh entries with `spec` + `rigs_dir` are cooked skinned on the spec skeleton): main bones from MPFB2's CC0 game-engine rig weights; jaw, tongue and breasts from MPFB2's default rig weights, taken proportionally; twist bones and neck_02 take the far part of their segment (smoothstep); the other jiggle bones get a soft spherical falloff from their parent bone; top 4 per vertex. Tests: every vertex sums to 255 on valid joints; every bone that should move skin has some (twist upperarm 187 vertices, breast 163, jaw 454); the rest pose reproduces the shaped body within 1e-5 m for any DNA; a strong preview pose (arm forward 50°, elbow 90°, hip 40°, knee 60°, jaw 15°, head 30°) keeps the 86 rigid hand vertices rigid (0.00005 mm) and adds only 1–6 (LBS) / 5–12 (DQS) thin folds at the bent joints. All GPU tests still pass with the skinned body.
+- **Pose-space correctives deferred:** sculpted correctives for shoulders, elbows, knees, hips and wrists need shape data we don't have yet. Dual-quaternion skinning (M5) plus twist bones cover the creator's preview poses for now. To revisit when the face/FACS work adds corrective-shape tooling.
 - **Cooker**: `targets_dir` now takes a list; `data/cook_makehuman.json` cooks every target the catalogues use (1,084 targets, 68.7 MB `.kmesh`, 25.8 s cook).
 
 ### Done-when evidence so far (release, real MakeHuman body: 14,517 vertices, 26,756 triangles)
@@ -134,7 +136,7 @@ Tests: character tests (debug and server-debug) plus `test_shape_mesh.cpp`, whic
 
 ### Still to do in M8
 - Rolling resistance in kiln::physics, then make the 1000-DNA ragdoll drop check pass.
-- `tools/rigbuilder`: MakeHuman skeleton → our spec, twist bones and sockets, skin weight transfer and cleanup, pose-space correctives.
+- Pose-space correctives (deferred, see above).
 - Photoreal upgrade: cook-time subdivision with morph transfer, head UV tile, baked detail maps, FACS rig.
 - **After M8 (user request, 2026-11-29): a demo app** in the sandbox: load DNA, build the real body and skeleton, randomise and tweak characters with the dev-only sliders, and drop or shove the ragdoll. Inside M8's scope; the player-facing creator stays M12.
 

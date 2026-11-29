@@ -124,7 +124,8 @@ Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (inc
   - [x] Rig landmarks + skeleton fitter: joints follow every slider (height moves joints)
   - [x] Physics proxy builder (17 bodies, mass from volume + anthropometric tables, physics.json)
   - [ ] **1000-DNA ragdoll drop check fails (411/1000)**: needs rolling resistance in our physics
-  - [ ] Rig builder tool (skin weights), photoreal upgrade
+  - [x] Skin weights on our 77-joint skeleton (body bends correctly in preview poses)
+  - [ ] Photoreal upgrade (subdivision, head UV tile, detail maps, 52 face expressions)
   - [ ] Then: a demo app (sandbox: build characters from DNA, tweak, drop/shove)
 - [ ] **M8+ photoreal humans** (added at your request): cook-time subdivision with morph transfer (~55k verts), baked pore/wrinkle detail maps, 52-shape FACS face rig
 - [ ] **Sub-plan 01b AI skin pipeline** S0–S4 (approved; starts when you say; local only, 4K): S0 setup + procedural pore tiles/tone LUT can run alongside M8; S1 needs M8 + M9; 40 face presets by M12

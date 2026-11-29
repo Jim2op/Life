@@ -9,6 +9,7 @@
 
 #include <kiln/cook/cook.h>
 
+#include <array>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,5 +26,17 @@ struct RigCookInput {
 };
 
 bool cook_rig(const RigCookInput& input, uint64_t source_hash, Bytes& out, std::string& error);
+
+// Skin weights for the base mesh on the spec skeleton (M8 rig builder), per OBJ position index:
+// up to 4 (spec joint index, weight) pairs, weights summing to 1, sorted by weight (ties by joint).
+//   - main bones: MPFB2's CC0 game-engine rig weights (weights.game_engine.json), by joint name;
+//   - jaw, tongue, breasts: their share from MPFB2's default rig weights (weights.default.json),
+//     taken proportionally from the vertex's other weights;
+//   - twist bones and neck_02: the far part of their segment (smoothstep along the bone) taken
+//     from the segment's main bone;
+//   - other jiggle bones: a soft spherical falloff around the joint, taken from its parent bone.
+// Joint order is the spec order (the cooked .krig and fitted skeleton use the same order).
+bool compute_skin_weights(const RigCookInput& input, std::vector<std::array<std::pair<uint32_t, float>, 4>>& out,
+                          std::string& error);
 
 }  // namespace kiln::cook

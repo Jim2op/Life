@@ -187,7 +187,8 @@ bool parse_manifest(const CookOptions& o, std::vector<Entry>& entries, std::stri
       std::vector<std::string> rigs;
       for (const auto& f : fs::directory_iterator(fs::path(o.source_root) / rd, ec)) {
         const std::string fname = f.path().filename().string();
-        if (f.is_regular_file() && fname.rfind("rig.", 0) == 0 && f.path().extension() == ".json")
+        if (f.is_regular_file() && (fname.rfind("rig.", 0) == 0 || fname.rfind("weights.", 0) == 0) &&
+            f.path().extension() == ".json")
           rigs.push_back(rel(f.path(), o.source_root));
       }
       std::sort(rigs.begin(), rigs.end());
@@ -238,6 +239,24 @@ bool cook_entry(const CookOptions& o, const Entry& e, uint64_t source_hash, Byte
     if (ext == ".obj") {
       std::vector<uint32_t> source_vertex;
       if (!import_obj(src, e.scale, mesh, source_vertex, error, e.groups)) return false;
+      if (!e.spec.empty()) {  // skinned on the spec skeleton (M8 rig builder)
+        RigCookInput in;
+        in.obj_path = src;
+        in.spec_path = (fs::path(o.source_root) / e.spec).string();
+        in.rigs_dir = (fs::path(o.source_root) / e.rigs_dir).string();
+        in.scale = e.scale;
+        std::vector<std::array<std::pair<uint32_t, float>, 4>> weights;
+        if (!compute_skin_weights(in, weights, error)) return false;
+        mesh.joints.resize(source_vertex.size());
+        mesh.weights.resize(source_vertex.size());
+        for (size_t c = 0; c < source_vertex.size(); ++c) {
+          const auto& wv = weights[source_vertex[c]];
+          for (int k = 0; k < 4; ++k) {
+            mesh.joints[c][static_cast<size_t>(k)] = static_cast<uint8_t>(wv[static_cast<size_t>(k)].first);
+            mesh.weights[c][static_cast<size_t>(k)] = wv[static_cast<size_t>(k)].second;
+          }
+        }
+      }
       for (const std::string& t : e.targets) {
         if (!import_target((fs::path(o.source_root) / t).string(), morph_name(t), e.scale, source_vertex, mesh, error))
           return false;

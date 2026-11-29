@@ -5,6 +5,8 @@
 
 #include <yyjson.h>
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <fstream>
 #include <map>
@@ -161,11 +163,16 @@ class Resolver {
   std::map<std::string, yyjson_doc*> rigs_;
 };
 
-}  // namespace
+struct Item {
+  std::string name;
+  int32_t parent = -1;  // joints: parent joint; sockets: attached joint
+  uint32_t flags = 0;
+  Combo combo;
+};
 
-bool cook_rig(const RigCookInput& in, uint64_t source_hash, Bytes& out, std::string& error) {
-  Obj obj;
-  if (!load_obj(in.obj_path, obj, error)) return false;
+// Reads the skeleton spec and resolves every joint and socket to a vertex combination.
+bool resolve_spec(const RigCookInput& in, const Obj& obj, std::vector<Item>& joints, std::vector<Item>& sockets,
+                  std::vector<uint64_t>& facs, std::string& error) {
   yyjson_doc* spec = yyjson_read_file(in.spec_path.c_str(), 0, nullptr, nullptr);
   if (!spec) {
     error = "cannot read " + in.spec_path;
@@ -174,13 +181,6 @@ bool cook_rig(const RigCookInput& in, uint64_t source_hash, Bytes& out, std::str
   yyjson_val* root = yyjson_doc_get_root(spec);
   Resolver res(obj, in.rigs_dir);
 
-  struct Item {
-    std::string name;
-    int32_t parent = -1;  // joints: parent joint; sockets: attached joint
-    uint32_t flags = 0;
-    Combo combo;
-  };
-  std::vector<Item> joints, sockets;
   std::map<std::string, Combo> named;
   std::map<std::string, int32_t> index;
   bool ok = true;
@@ -265,10 +265,29 @@ bool cook_rig(const RigCookInput& in, uint64_t source_hash, Bytes& out, std::str
     }
     sockets.push_back(std::move(it));
   }
-  std::vector<uint64_t> facs;
   yyjson_arr_foreach(yyjson_obj_get(root, "facs_shapes"), i, n, j) facs.push_back(core::StringId(yyjson_get_str(j)).value());
   yyjson_doc_free(spec);
-  if (!ok) return false;
+  return ok;
+}
+
+Vec3 combo_position(const Obj& obj, const Combo& c, float scale) {
+  double x = 0, y = 0, z = 0;
+  for (const auto& [v, w] : c.w) {
+    x += w * obj.positions[v].x;
+    y += w * obj.positions[v].y;
+    z += w * obj.positions[v].z;
+  }
+  return Vec3{static_cast<float>(x * scale), static_cast<float>(y * scale), static_cast<float>(z * scale)} + c.offset;
+}
+
+}  // namespace
+
+bool cook_rig(const RigCookInput& in, uint64_t source_hash, Bytes& out, std::string& error) {
+  Obj obj;
+  if (!load_obj(in.obj_path, obj, error)) return false;
+  std::vector<Item> joints, sockets;
+  std::vector<uint64_t> facs;
+  if (!resolve_spec(in, obj, joints, sockets, facs, error)) return false;
 
   // Slots: every source vertex any landmark uses, so each target is applied once per vertex.
   std::vector<int32_t> slot(obj.positions.size(), -1);
@@ -322,16 +341,8 @@ bool cook_rig(const RigCookInput& in, uint64_t source_hash, Bytes& out, std::str
   std::vector<asset::RigSocket> rs;
   std::vector<asset::RigDelta> all;
   std::string names;
-  auto base = [&](const Combo& c) {
-    double x = 0, y = 0, z = 0;
-    for (const auto& [v, w] : c.w) {
-      x += w * obj.positions[v].x;
-      y += w * obj.positions[v].y;
-      z += w * obj.positions[v].z;
-    }
-    return Vec3{static_cast<float>(x * in.scale), static_cast<float>(y * in.scale), static_cast<float>(z * in.scale)} +
-           c.offset;
-  };
+  auto base = [&](const Combo& c) { return combo_position(obj, c, in.scale); };
+
   size_t k = 0;
   for (const Item& it : joints) {
     const Vec3 b = base(it.combo);
@@ -363,6 +374,190 @@ bool cook_rig(const RigCookInput& in, uint64_t source_hash, Bytes& out, std::str
   h.facs = bw.add(facs.data(), sizeof(uint64_t), facs.size());
   bw.set_header(&h, sizeof(h));
   out = bw.finish(asset::AssetType::Rig, asset::kRigVersion, source_hash);
+  return true;
+}
+
+namespace {
+
+float smoothstep(float a, float b, float x) {
+  const float t = std::min(1.0f, std::max(0.0f, (x - a) / (b - a)));
+  return t * t * (3.0f - 2.0f * t);
+}
+
+std::string lower(std::string s) {
+  for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  return s;
+}
+
+// weights.<rig>.json -> bone -> list of (vertex, weight)
+bool load_weights(const std::string& path, yyjson_doc*& doc, std::string& error) {
+  doc = yyjson_read_file(path.c_str(), 0, nullptr, nullptr);
+  if (!doc) error = "cannot read " + path;
+  return doc != nullptr;
+}
+
+}  // namespace
+
+bool compute_skin_weights(const RigCookInput& in, std::vector<std::array<std::pair<uint32_t, float>, 4>>& out,
+                          std::string& error) {
+  Obj obj;
+  if (!load_obj(in.obj_path, obj, error)) return false;
+  std::vector<Item> joints, sockets;
+  std::vector<uint64_t> facs;
+  if (!resolve_spec(in, obj, joints, sockets, facs, error)) return false;
+  const size_t nv = obj.positions.size();
+  const uint32_t nj = static_cast<uint32_t>(joints.size());
+  std::map<std::string, uint32_t> index;
+  std::vector<Vec3> jp(nj);
+  for (uint32_t j = 0; j < nj; ++j) {
+    index[joints[j].name] = j;
+    jp[j] = combo_position(obj, joints[j].combo, in.scale);
+  }
+  auto pos = [&](size_t v) { return obj.positions[v] * in.scale; };
+  // Dense per-vertex weights over the spec joints (77 floats x ~19k vertices: fine for a cook step).
+  std::vector<float> W(nv * nj, 0.0f);
+  auto w = [&](size_t v, uint32_t j) -> float& { return W[v * nj + j]; };
+
+  yyjson_doc* ge = nullptr;
+  yyjson_doc* def = nullptr;
+  if (!load_weights(in.rigs_dir + "/weights.game_engine.json", ge, error)) return false;
+  if (!load_weights(in.rigs_dir + "/weights.default.json", def, error)) {
+    yyjson_doc_free(ge);
+    return false;
+  }
+  // 1. Main bones from the game-engine rig (names match ours; its "Root" is our "root").
+  {
+    yyjson_val* bones = yyjson_obj_get(yyjson_doc_get_root(ge), "weights");
+    yyjson_obj_iter it = yyjson_obj_iter_with(bones);
+    yyjson_val* key;
+    while ((key = yyjson_obj_iter_next(&it))) {
+      const auto j = index.find(lower(yyjson_get_str(key)));
+      if (j == index.end()) continue;
+      size_t i, n;
+      yyjson_val* e;
+      yyjson_arr_foreach(yyjson_obj_iter_get_val(key), i, n, e) {
+        const uint64_t v = yyjson_get_uint(yyjson_arr_get(e, 0));
+        if (v < nv) w(v, j->second) += static_cast<float>(yyjson_get_num(yyjson_arr_get(e, 1)));
+      }
+    }
+  }
+  // 2. Jaw, tongue, breasts: the default rig's share of each vertex, taken proportionally.
+  {
+    yyjson_val* bones = yyjson_obj_get(yyjson_doc_get_root(def), "weights");
+    std::vector<float> total(nv, 0.0f);
+    yyjson_obj_iter it = yyjson_obj_iter_with(bones);
+    yyjson_val* key;
+    while ((key = yyjson_obj_iter_next(&it))) {
+      size_t i, n;
+      yyjson_val* e;
+      yyjson_arr_foreach(yyjson_obj_iter_get_val(key), i, n, e) {
+        const uint64_t v = yyjson_get_uint(yyjson_arr_get(e, 0));
+        if (v < nv) total[v] += static_cast<float>(yyjson_get_num(yyjson_arr_get(e, 1)));
+      }
+    }
+    const std::pair<const char*, const char*> takes[] = {
+        {"jaw", "jaw"},           {"tongue00", "tongue_01"}, {"tongue01", "tongue_01"}, {"tongue02", "tongue_01"},
+        {"tongue03", "tongue_01"}, {"tongue04", "tongue_01"}, {"tongue05.L", "tongue_01"}, {"tongue05.R", "tongue_01"},
+        {"tongue06.L", "tongue_01"}, {"tongue06.R", "tongue_01"}, {"tongue07.L", "tongue_01"}, {"tongue07.R", "tongue_01"},
+        {"breast.L", "breast_l"}, {"breast.R", "breast_r"}};
+    for (const auto& [src, dst] : takes) {
+      const auto j = index.find(dst);
+      yyjson_val* list = yyjson_obj_get(bones, src);
+      if (j == index.end() || !list) continue;
+      size_t i, n;
+      yyjson_val* e;
+      yyjson_arr_foreach(list, i, n, e) {
+        const uint64_t v = yyjson_get_uint(yyjson_arr_get(e, 0));
+        if (v >= nv || total[v] <= 0.0f) continue;
+        const float frac = std::min(1.0f, static_cast<float>(yyjson_get_num(yyjson_arr_get(e, 1))) / total[v]);
+        float sum = 0;
+        for (uint32_t k = 0; k < nj; ++k) sum += w(v, k);
+        if (sum <= 0.0f) continue;
+        for (uint32_t k = 0; k < nj; ++k) w(v, k) *= (1.0f - frac);
+        w(v, j->second) += frac * sum;
+      }
+    }
+  }
+  yyjson_doc_free(ge);
+  yyjson_doc_free(def);
+
+  // Child along a bone: the first non-twist, non-jiggle child joint.
+  auto main_child = [&](uint32_t p) -> int32_t {
+    for (uint32_t c = 0; c < nj; ++c)
+      if (joints[c].parent == static_cast<int32_t>(p) && !(joints[c].flags & (asset::kRigTwist | asset::kRigJiggle)) &&
+          joints[c].name != "neck_02")
+        return static_cast<int32_t>(c);
+    return -1;
+  };
+  // 3. Twist bones and neck_02: the far part of the parent bone's segment.
+  for (uint32_t t = 0; t < nj; ++t) {
+    const bool split = (joints[t].flags & asset::kRigTwist) || joints[t].name == "neck_02";
+    if (!split || joints[t].parent < 0) continue;
+    const uint32_t p = static_cast<uint32_t>(joints[t].parent);
+    // neck_02 sits between neck_01 and head: its segment runs to head (a child of neck_02 itself).
+    int32_t c = main_child(p);
+    if (joints[t].name == "neck_02") {
+      const auto h = index.find("head");
+      c = h == index.end() ? -1 : static_cast<int32_t>(h->second);
+    }
+    if (c < 0) continue;
+    const Vec3 a = jp[p], b = jp[static_cast<uint32_t>(c)];
+    const Vec3 ab = b - a;
+    const float l2 = math::length_sq(ab);
+    if (l2 < 1e-10f) continue;
+    for (size_t v = 0; v < nv; ++v) {
+      const float wp = w(v, p);
+      if (wp <= 0.0f) continue;
+      const float s = smoothstep(0.3f, 0.9f, math::dot(pos(v) - a, ab) / l2);
+      w(v, t) += s * wp;
+      w(v, p) -= s * wp;
+    }
+  }
+  // 4. Other jiggle bones: soft spherical falloff, taken from the parent bone.
+  for (uint32_t j = 0; j < nj; ++j) {
+    if (!(joints[j].flags & asset::kRigJiggle) || joints[j].parent < 0) continue;
+    if (joints[j].name.rfind("breast_", 0) == 0) continue;  // weighted from the default rig above
+    const std::string& n = joints[j].name;
+    const float radius = n == "belly" ? 0.13f : n.rfind("glute", 0) == 0 ? 0.11f : n.rfind("thigh", 0) == 0 ? 0.09f
+                         : n.rfind("upperarm", 0) == 0                    ? 0.06f
+                                                                          : 0.035f;  // cheeks
+    const uint32_t p = static_cast<uint32_t>(joints[j].parent);
+    for (size_t v = 0; v < nv; ++v) {
+      const float wp = w(v, p);
+      if (wp <= 0.0f) continue;
+      const float d = math::length(pos(v) - jp[j]);
+      if (d >= radius) continue;
+      const float f = 0.6f * smoothstep(0.0f, 1.0f, 1.0f - d / radius);
+      w(v, j) += f * wp;
+      w(v, p) -= f * wp;
+    }
+  }
+  // 5. Top 4 per vertex, normalised; deterministic order (weight desc, joint asc).
+  out.assign(nv, {});
+  for (size_t v = 0; v < nv; ++v) {
+    std::array<std::pair<uint32_t, float>, 4> best{};
+    for (auto& b : best) b = {0u, 0.0f};
+    for (uint32_t k = 0; k < nj; ++k) {
+      const float x = w(v, k);
+      if (x <= 1e-6f) continue;
+      for (int s = 0; s < 4; ++s) {
+        if (x > best[static_cast<size_t>(s)].second) {
+          for (int m = 3; m > s; --m) best[static_cast<size_t>(m)] = best[static_cast<size_t>(m - 1)];
+          best[static_cast<size_t>(s)] = {k, x};
+          break;
+        }
+      }
+    }
+    float sum = 0;
+    for (const auto& b : best) sum += b.second;
+    if (sum <= 0.0f) {
+      // Unweighted vertex (helper geometry): bind it to the root so skinning stays defined.
+      best[0] = {0u, 1.0f};
+      sum = 1.0f;
+    }
+    for (auto& b : best) b.second /= sum;
+    out[v] = best;
+  }
   return true;
 }
 
