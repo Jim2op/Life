@@ -12,6 +12,7 @@ kiln_add_module(character
     src/shape.cpp
     src/body.cpp
     src/fit.cpp
+    src/proxy.cpp
   PUBLIC_DEPS kiln::core kiln::math kiln::anim kiln::physics
   DEPS yyjson::yyjson
 )

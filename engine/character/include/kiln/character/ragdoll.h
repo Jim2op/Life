@@ -10,6 +10,7 @@
 // procedural test humanoid.
 
 #include <kiln/anim/skeleton.h>
+#include <kiln/character/physics_character.h>
 #include <kiln/core/array.h>
 #include <kiln/physics/world.h>
 
@@ -47,10 +48,11 @@ void build_test_proxy(const anim::Skeleton& skeleton, float total_mass, float th
 
 enum class Facing : uint8_t { Up, Down, Side };
 
-class Ragdoll {
+// The M7 active ragdoll; implements IPhysicsCharacter (M8).
+class Ragdoll final : public IPhysicsCharacter {
  public:
   explicit Ragdoll(core::Allocator& allocator = core::default_allocator());
-  ~Ragdoll();
+  ~Ragdoll() override;
   Ragdoll(const Ragdoll&) = delete;
   Ragdoll& operator=(const Ragdoll&) = delete;
 
@@ -81,6 +83,22 @@ class Ragdoll {
   void read_pose(const Transform* anim_local, const float* weights, Transform* out_local, Transform* scratch_model) const;
 
   bool settled(float speed = 0.05f) const;  // every body slower than `speed` (m/s, rad/s)
+
+  // IPhysicsCharacter
+  bool spawn(physics::PhysicsWorld& world, const anim::Skeleton& skeleton, const RagdollProxy& proxy,
+             const Transform* model_pose, Vec3 velocity) override {
+    return create(world, skeleton, proxy, model_pose, velocity);
+  }
+  void despawn() override { destroy(); }
+  bool spawned() const override { return created(); }
+  void set_strength(float strength) override { set_muscle(strength); }
+  void drive_pose(const Transform* model_pose) override { drive_to(model_pose); }
+  int32_t hit(Vec3 point, Vec3 impulse) override { return apply_hit(point, impulse); }
+  void pose(const Transform* anim_local, const float* weights, Transform* out_local,
+            Transform* scratch_model) const override {
+    read_pose(anim_local, weights, out_local, scratch_model);
+  }
+  bool at_rest(float speed) const override { return settled(speed); }
   Facing facing() const;                    // lying on its back (Up), front (Down) or side
   Vec3 root_position() const;
 
