@@ -14,8 +14,10 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M7: Physics part 2 (joints, ragdoll, active ragdoll) | **In progress**: all physics checks pass on every preset; only the golden screenshot sequence of a fall waits on the SDK |
 | M7b: Secondary motion (jiggle) | **In progress**: all numeric checks pass on every preset; golden run-cycle frames wait on the SDK |
 | M7c: Procedural reactions | **In progress**: all numeric checks pass; reactions render in the character demo; per-reaction golden comparison still to do |
-| M8: Rig builder and character runtime | **In progress** (started 2026-11-29): DNA, skeleton spec, slider catalogues, shape solver, body builder, rig landmarks + skeleton fitter and the physics proxy builder done; **the 1000-DNA ragdoll drop check fails (411/1000, needs rolling resistance in physics)**; rig builder tool (skin weights) and the photoreal upgrade still to do. A demo app comes after M8 (user request) |
-| M9–M13 | Not started (M11b = character dev tool, before M12) |
+| M8a: character model (creator) | **In progress**: DNA, catalogues, shape solver, body builder, rig landmarks + skeleton fitter done; skin weights (rig builder) and the photoreal upgrade next |
+| M8b: character physics (engine pass, later) | **Deferred** (user decision 2026-11-29, creator first): physics proxy builder is written; its 1000-DNA drop check fails 411/1000 and needs rolling resistance in kiln::physics |
+| M9–M11 (model parts) | Next, creator-first order (sub-plan 01 "Creator-first order"); M10 hair sim and M11 Verlet/ragdoll items deferred to the engine physics pass |
+| M11b–M13 | Not started |
 | Living world requirements (`docs/living-world.md`) | **Adopted 2026-11-29** as a cross-phase requirement (L1–L6 placed in Phases 2–7). No work starts from it directly. Conflicts C1/C2/C4 and questions C3/C5 wait for you |
 | Sub-plan 01b: AI skin pipeline (S0–S4) | **Approved 2026-11-29. Not started: waits for your go.** (4K, local only, own projection script, 4 body bases, no EXR, ~2 androgynous faces, ears separate) `docs/plans/01b-ai-skin-pipeline.md` (supports M8/M9/M12) |
 

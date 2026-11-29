@@ -116,7 +116,8 @@ Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (inc
 
 ### Phase 1 (this sub-plan)
 - [ ] **M7c leftovers** (later in the phase): wall/rail grab and landing rolls (need level queries), taser/knockout crumple (gameplay states), mid/far reaction LOD + crowd shove perf scenario
-- [ ] **M8** Rig builder + character DNA *(in progress since 2026-11-29)*
+- **Creator first (your decision, 2026-11-29):** M8–M11 model parts now; their physics parts (ragdoll proxy check, hair simulation, swinging garment/earring bones) move to a later engine physics pass.
+- [ ] **M8** Rig builder + character DNA *(in progress since 2026-11-29; physics part deferred)*
   - [x] Character DNA: JSON, ~1 KB binary, share codes, migrations, server-side sanitise
   - [x] Skeleton spec (77 joints, sockets, 52 FACS names) and slider catalogues (42 body, 105 face)
   - [x] Shape solver + body builder with realism clamp and fold repair: 1000 random DNAs clean, smooth slider sweeps, 3 ms builds
