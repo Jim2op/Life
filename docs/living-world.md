@@ -12,11 +12,11 @@
 
 | # | Original spec | This document | Why |
 |---|---|---|---|
-| 1 | Written for one player ("the player", "the protagonist") | **Online, 24–48 players per server (target 32).** Every rule applies to *each* player. NPC memory, opinion and reputation are keyed by player id, and NPCs weigh all nearby players, not one hero | Master plan §1: an online cops vs robbers sandbox |
+| 1 | Written for one player ("the player", "the protagonist") | **Online, about 20 players per server (design range 16–24).** Every rule applies to *each* player. NPC memory, opinion and reputation are keyed by player id, and NPCs weigh all nearby players, not one hero | Master plan §1: an online open-world social physics sandbox (cops vs robbers is one activity) |
 | 2 | NPC brains run wherever | NPC decisions that affect gameplay (witnesses, descriptions, reports, shop refusals, reputation, fights, anything that touches the economy or wanted level) run **on the server**, authoritatively. Clients run only the **visual layer**: animation, look-at, facial expressions, barks, phone-filming props, ragdoll detail | `CLAUDE.md`: never trust the client. Master plan §3.6 and sub-plan 01 M7c's network rule: ragdoll motion is visual only |
 | 3 | AI code anywhere | Brain, events, groups, memory and reputation live in **`gameplay/`** (or a new `engine/ai` module) and build for the **headless server** with no render/audio/UI dependency | `CLAUDE.md` headless rule |
 | 4 | "Police investigate using witness descriptions" | **NPC police** follow golden rule 3. **Player cops** see what the master plan's heat system gives them (bounty, map pings by heat). Witness descriptions **feed that heat system**: no witness means no description and fewer or vaguer pings | Master plan §1: cops "see robbers with bounties"; pings grow with heat. Both must come from the same facts |
-| 5 | AI ≤ 3 ms "on the RTX 4060 target" | Budgets are CPU budgets on the **minimum-spec CPU** (master plan §3.1). Client: AI stays inside the **1.0 ms critical-path** line of master plan §3.2 (work spread over job workers may total more). Server: AI shares the "32 players at 30 Hz under 50% of 4 vCPU" budget. The spec's 3 ms is a **proposal** (§10, C1) | Master plan budgets win; the RTX 4060 is a GPU and the dev machine, not the target |
+| 5 | AI ≤ 3 ms "on the RTX 4060 target" | Budgets are CPU budgets on the **minimum-spec CPU** (master plan §3.1). Client: AI stays inside the **1.0 ms critical-path** line of master plan §3.2 (work spread over job workers may total more). Server: AI shares the "20 players at 30 Hz under 50% of 4 vCPU" budget. The spec's 3 ms is a **proposal** (§10, C1) | Master plan budgets win; the RTX 4060 is a GPU and the dev machine, not the target |
 | 6 | Hero tier updates "every frame", full active ragdoll | On the server, "every frame" means **every 30 Hz tick**. Full active ragdoll + behaviours stays capped by sub-plan 01 M7c (default 8 simultaneous near the camera, per client) | Master plan §3.1 server tick; M7c LOD cap |
 | 7 | Runs people over, ambulances, blood, a dead shopkeeper | The master plan leans **non-lethal** (knockdown → downed state → arrest/respawn). This document uses **injured/downed** as the default outcome. Whether NPCs can die, and how graphic it is, is **§10, C2** | Master plan §1 main systems, "On-foot" row |
 | 8 | "Tell the player through the world, not UI" | Kept for **consequences**. Gameplay-critical information (team, bounty, map pings, arrest state) stays clear in the UI | Master plan pillar 3: "readable play" |
@@ -198,7 +198,7 @@ A witness's report is a struct of **perceived** attributes, each present only if
 | Far | 150 m+ | Instanced crowd rendering (M13 baked NPCs), flow-field movement, no individual decisions | 0.5–1 Hz |
 | Virtual | Away from every player | Schedule + location only ("at work until 17:00"); important memories kept | On demand |
 
-Tiers are chosen per NPC by its distance to the **nearest** player, so 32 players spread over the city multiply the hero/near population. Plan for that: caps per tier per server, with graceful demotion when a cap is hit.
+Tiers are chosen per NPC by its distance to the **nearest** player, so 20 players spread over the city multiply the hero/near population. Plan for that: caps per tier per server, with graceful demotion when a cap is hit.
 
 **Rules**
 - AI runs on the job system across all cores, with batched pathfinding and flow fields for crowds instead of one path per person (master plan §3.3).
@@ -259,7 +259,7 @@ Background only. These are the public techniques this design builds on. We copy 
 **Conflicts with the master plan (the master plan stays as it is until you decide)**
 - **C1 AI budget.** The spec asks for ≤ 3 ms of AI CPU per frame; the master plan gives "AI peds/traffic" 1.0 ms on the client's critical path at minimum spec. Suggestion: keep 1.0 ms on the critical path, allow up to 3 ms total spread over job workers, and set a separate server AI budget in sub-plan 02. Change the master plan to say so?
 - **C2 How dark should consequences go?** (Also the spec's first open question.) The master plan leans non-lethal (downed → arrest/respawn). Can NPCs, or important NPCs, die permanently? Is there blood? This also affects the age rating.
-- **C4 Shared world, persistent consequences.** With 32 players per server and an economy shared across servers: are grudges, reputations and shop states per server or global, and how long do they last?
+- **C4 Shared world, persistent consequences.** With about 20 players per server and an economy shared across servers: are grudges, reputations and shop states per server or global, and how long do they last?
 
 **Open questions (from the spec)**
 - **C3 Voice lines:** recorded actors (user-supplied, licensed), AI voices (only with a verified permissive licence, no cloned real voices), or text-only barks?

@@ -142,7 +142,7 @@ Last updated: 2026-11-28. Tests: **344 unit test cases** + 15 ctest entries (inc
 
 ### Later phases (each gets its own sub-plan first)
 - [ ] **Living world** L1–L6 ([living-world.md](living-world.md)): built inside Phases 2–7, each phase sub-plan includes its part and the street tests
-- [ ] **Phase 2** Online core: networking, dedicated server, prediction, 32 players
+- [ ] **Phase 2** Online core: networking, dedicated server, prediction, 20 players
 - [ ] **Phase 3** The city + next-gen rendering: streaming, ray tracing, weather, time of day
 - [ ] **Phase 4** Vehicles: car physics, damage, traffic AI
 - [ ] **Phase 5** Cops vs robbers: the first full game loop (alpha)
