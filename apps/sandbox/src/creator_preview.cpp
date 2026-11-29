@@ -73,6 +73,21 @@ bool CreatorPreview::init(rhi::Device& device, VkPipelineLayout layout, const ch
     KILN_LOG_ERROR("creator", "body builder / skeleton fitter init failed");
     return false;
   }
+  if (!garment_body_.init(mesh_, rig_)) {
+    KILN_LOG_ERROR("creator", "garment body init failed");
+    return false;
+  }
+  {
+    core::Blob g;
+    char path[700];
+    std::snprintf(path, sizeof(path), "%s/../defs/garments.json", specs_dir);
+    const char* gerr = nullptr;
+    if (core::read_file(path, core::default_allocator(), g) != core::FileError::None ||
+        !character::load_garments(reinterpret_cast<const char*>(g.data()), g.size(), garment_body_, garment_defs_, &gerr)) {
+      KILN_LOG_ERROR("creator", "cannot load garments %s: %s", path, gerr ? gerr : "read failed");
+      return false;
+    }
+  }
   neck_ = rig_.find_joint(core::StringId("neck_01").value());
   head_ = rig_.find_joint(core::StringId("head").value());
   spine_ = rig_.find_joint(core::StringId("spine_02").value());
@@ -124,14 +139,12 @@ bool CreatorPreview::init(rhi::Device& device, VkPipelineLayout layout, const ch
   core::Array<uint32_t> idx;
   idx.resize(index_count_);
   for (uint32_t i = 0; i < index_count_; ++i) idx[i] = mesh_.index(i);
-  if (!rhi::create_buffer(device, size_t{index_count_} * 4, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-                          rhi::MemoryUsage::GpuOnly, indices_))
+  if (!rhi::create_buffer(device, size_t{index_count_} * 4, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, rhi::MemoryUsage::Upload, indices_))
     return false;
-  rhi::Uploader up;
-  if (!up.init(device, 1u << 20) || !up.upload_buffer(indices_.buffer, 0, idx.data(), idx.size() * 4) || !up.flush()) {
-    KILN_LOG_ERROR("creator", "index upload failed");
-    return false;
-  }
+  std::memcpy(indices_.mapped, idx.data(), idx.size() * 4);
+  rhi::flush_buffer(device, indices_);
+  visible_index_count_ = index_count_;
+  normals_.resize(nv);
   const uint32_t nj = rig_.joint_count();
   local_.resize(nj);
   model_pose_.resize(nj);
@@ -149,19 +162,10 @@ bool CreatorPreview::set_dna(const character::CharacterDNA& dna) {
   fitter_.build_skeleton(weights_.data(), skeleton_);
   // Smooth normals over welded positions (area-weighted face normals).
   const uint32_t nv = mesh_.vertex_count();
-  core::Array<Vec3> acc;
-  acc.resize(nv);
-  for (Vec3& a : acc) a = Vec3{0, 0, 0};
-  for (uint32_t t = 0; t + 2 < index_count_; t += 3) {
-    const uint32_t a = mesh_.index(t), b = mesh_.index(t + 1), c = mesh_.index(t + 2);
-    const Vec3 n = cross(positions_[b] - positions_[a], positions_[c] - positions_[a]);
-    acc[weld_[a]] += n;
-    acc[weld_[b]] += n;
-    acc[weld_[c]] += n;
-  }
+  character::smooth_normals(positions_.data(), nv, body_.triangles(), body_.triangle_count(), body_.weld(), normals_.data());
   float lo = 1e9f, hi = -1e9f;
   for (uint32_t v = 0; v < nv; ++v) {
-    const Vec3 p = positions_[v], n = normalize_or(acc[weld_[v]], Vec3::unit_y());
+    const Vec3 p = positions_[v], n = normals_[v];
     rest_[v].position[0] = p.x, rest_[v].position[1] = p.y, rest_[v].position[2] = p.z;
     rest_[v].normal[0] = n.x, rest_[v].normal[1] = n.y, rest_[v].normal[2] = n.z;
     lo = std::min(lo, p.y);
@@ -173,7 +177,126 @@ bool CreatorPreview::set_dna(const character::CharacterDNA& dna) {
   // key press, so wait for the device rather than double-buffering the rest buffer.
   vkDeviceWaitIdle(device_->device());
   skinner_.set_rest(skinned_, rest_.data());
+  refit_garments();
   return true;
+}
+
+void CreatorPreview::refit_garments() {
+  for (uint32_t g = 0; g < worn_count_; ++g) {
+    Worn& w = worn_[g];
+    const size_t n = w.mesh.source.size();
+    gpos_.resize(n);
+    gnrm_.resize(n);
+    character::fit_garment(w.mesh, positions_.data(), normals_.data(), gpos_.data(), gnrm_.data());
+    for (size_t i = 0; i < n; ++i) {
+      w.rest[i].position[0] = gpos_[i].x, w.rest[i].position[1] = gpos_[i].y, w.rest[i].position[2] = gpos_[i].z;
+      w.rest[i].normal[0] = gnrm_[i].x, w.rest[i].normal[1] = gnrm_[i].y, w.rest[i].normal[2] = gnrm_[i].z;
+    }
+    skinner_.set_rest(w.skinned, w.rest.data());
+  }
+}
+
+void CreatorPreview::update_visibility() {
+  const character::GarmentMesh* meshes[kMaxGarments];
+  const character::GarmentDef* defs[kMaxGarments];
+  core::Array<uint8_t> gvis[kMaxGarments];
+  for (uint32_t g = 0; g < worn_count_; ++g) {
+    meshes[g] = &worn_[g].mesh;
+    defs[g] = worn_[g].def;
+  }
+  core::Array<uint8_t> body_vis;
+  character::visible_triangles(garment_body_, meshes, defs, worn_count_, body_vis, gvis);
+  auto* bi = static_cast<uint32_t*>(indices_.mapped);
+  uint32_t n = 0;
+  for (uint32_t t = 0; t < body_vis.size(); ++t)
+    if (body_vis[t]) {
+      bi[n++] = mesh_.index(t * 3);
+      bi[n++] = mesh_.index(t * 3 + 1);
+      bi[n++] = mesh_.index(t * 3 + 2);
+    }
+  visible_index_count_ = n;
+  rhi::flush_buffer(*device_, indices_);
+  for (uint32_t g = 0; g < worn_count_; ++g) {
+    Worn& w = worn_[g];
+    auto* gi = static_cast<uint32_t*>(w.indices.mapped);
+    uint32_t m = 0;
+    for (size_t t = 0; t < gvis[g].size(); ++t)
+      if (gvis[g][t]) {
+        gi[m++] = w.mesh.indices[t * 3];
+        gi[m++] = w.mesh.indices[t * 3 + 1];
+        gi[m++] = w.mesh.indices[t * 3 + 2];
+      }
+    w.index_count = m;
+    rhi::flush_buffer(*device_, w.indices);
+  }
+}
+
+bool CreatorPreview::set_outfit(const char* const* ids, uint32_t count) {
+  ZoneScopedN("CreatorPreview::set_outfit");
+  vkDeviceWaitIdle(device_->device());
+  for (uint32_t g = 0; g < worn_count_; ++g) {
+    skinner_.destroy(worn_[g].skinned);
+    rhi::destroy_buffer(*device_, worn_[g].indices);
+    worn_[g].def = nullptr;
+  }
+  worn_count_ = 0;
+  const asset::ArrayView<asset::PackedSkin> body_skin = mesh_.skin();
+  for (uint32_t i = 0; i < count && worn_count_ < kMaxGarments; ++i) {
+    const character::GarmentDef* def = character::find_garment(garment_defs_, ids[i]);
+    if (!def) {
+      KILN_LOG_WARN("creator", "unknown garment '%s'", ids[i]);
+      continue;
+    }
+    Worn& w = worn_[worn_count_];
+    if (!character::build_garment(*def, garment_body_, w.mesh)) continue;
+    w.def = def;
+    const size_t n = w.mesh.source.size();
+    w.skin.resize(n);
+    w.rest.resize(n);
+    for (size_t k = 0; k < n; ++k) {
+      w.skin[k] = body_skin[w.mesh.source[k]];  // same joints and weights as the skin under it
+      const Vec2 uv = mesh_.uv(w.mesh.source[k]);
+      w.rest[k] = {{0, 0, 0}, {0, 1, 0}, {uv.x, uv.y}};
+    }
+    render::SkinMeshDesc sd;
+    sd.rest = w.rest.data();
+    sd.skin = w.skin.data();
+    sd.vertex_count = static_cast<uint32_t>(n);
+    sd.joint_count = rig_.joint_count();
+    if (!skinner_.create(sd, w.skinned) ||
+        !rhi::create_buffer(*device_, w.mesh.indices.size() * 4, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, rhi::MemoryUsage::Upload,
+                            w.indices)) {
+      KILN_LOG_ERROR("creator", "garment '%s': GPU buffers failed", ids[i]);
+      return false;
+    }
+    ++worn_count_;
+  }
+  refit_garments();
+  update_visibility();
+  return true;
+}
+
+void CreatorPreview::next_outfit() {
+  static const char* const kOutfits[][6] = {
+      {"tshirt", "jeans", "socks", "sneakers", nullptr, nullptr},
+      {"bikini_top", "bikini_bottom", nullptr, nullptr, nullptr, nullptr},
+      {"tank_top", "shorts", "sneakers", nullptr, nullptr, nullptr},
+      {"briefs", "longsleeve", "leggings", "socks", nullptr, nullptr},
+      {"briefs", "tshirt", "hoodie", "vest", "jeans", "sneakers"},
+      {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr},
+  };
+  constexpr uint32_t kCount = sizeof(kOutfits) / sizeof(kOutfits[0]);
+  outfit_index_ = (outfit_index_ + 1) % kCount;
+  uint32_t n = 0;
+  while (n < 6 && kOutfits[outfit_index_][n]) ++n;
+  set_outfit(kOutfits[outfit_index_], n);
+}
+
+CreatorPreview::GarmentDraw CreatorPreview::garment_draw(uint32_t i) const {
+  const Worn& w = worn_[i];
+  GarmentDraw d{w.skinned.out.address, w.indices.buffer, w.index_count, {w.def->color[0], w.def->color[1], w.def->color[2]},
+                w.def->roughness};
+  return d;
 }
 
 void CreatorPreview::randomize(uint64_t seed) {
@@ -211,16 +334,25 @@ void CreatorPreview::update(float t, uint32_t frame) {
     std::memcpy(&dual_quats_[size_t{j} * 8], v, sizeof(v));
   }
   skinner_.set_pose_dual_quat(skinned_, frame % render::SkinnedMesh::kFrames, dual_quats_.data());
+  for (uint32_t g = 0; g < worn_count_; ++g)
+    skinner_.set_pose_dual_quat(worn_[g].skinned, frame % render::SkinnedMesh::kFrames, dual_quats_.data());
 }
 
 void CreatorPreview::record(VkCommandBuffer cmd, uint32_t frame) const {
   skinner_.record(cmd, skinned_, frame % render::SkinnedMesh::kFrames, render::SkinMode::DualQuaternion, false);
+  for (uint32_t g = 0; g < worn_count_; ++g)
+    skinner_.record(cmd, worn_[g].skinned, frame % render::SkinnedMesh::kFrames, render::SkinMode::DualQuaternion, false);
 }
 
 void CreatorPreview::shutdown() {
   if (!device_) return;
   vkDeviceWaitIdle(device_->device());
   skinner_.destroy(skinned_);
+  for (uint32_t g = 0; g < worn_count_; ++g) {
+    skinner_.destroy(worn_[g].skinned);
+    rhi::destroy_buffer(*device_, worn_[g].indices);
+  }
+  worn_count_ = 0;
   skinner_.shutdown();
   rhi::destroy_buffer(*device_, indices_);
   device_ = nullptr;

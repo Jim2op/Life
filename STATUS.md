@@ -17,6 +17,7 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M8a: character model (creator) | **In progress**: DNA, catalogues, shape solver, body builder, rig landmarks + skeleton fitter and skin weights done; the photoreal upgrade next (pose-space correctives deferred, see M8 section) |
 | M8b: character physics (engine pass, later) | **Deferred** (user decision 2026-11-29, creator first): physics proxy builder is written; its 1000-DNA drop check fails 411/1000 and needs rolling resistance in kiln::physics |
 | Photoreal upgrade (from M8) | Moved to the end, after M11 (user decision 2026-11-29) |
+| M11: Clothing (model part) | **In progress** (moved before M9, user decision 2026-11-29): procedural body-derived garments (13 pieces), layering, hide-under masks, outfits in the creator preview; clean (clipped) hems, shoes with soles, glasses, head coverings, piercings and prosthetics still to do |
 | M9–M11 (model parts) | Next, creator-first order (sub-plan 01 "Creator-first order"); M10 hair sim and M11 Verlet/ragdoll items deferred to the engine physics pass |
 | M11b–M13 | Not started |
 | Living world requirements (`docs/living-world.md`) | **Adopted 2026-11-29** as a cross-phase requirement (L1–L6 placed in Phases 2–7). No work starts from it directly. Conflicts C1/C2/C4 and questions C3/C5 wait for you |
@@ -98,6 +99,17 @@ The "one milestone at a time" rule was removed at the user's request on 2026-11-
 - vcpkg: the copy bundled with Visual Studio (`<VS>\VC\vcpkg`), manifest mode, baseline pinned in `vcpkg-configuration.json`.
 - Vulkan SDK: **not installed yet**. Installer 1.4.363.1 downloaded and signature-checked (LunarG, Inc. via DigiCert); the install is waiting on the Windows admin prompt (still open as of the last check). Needed for DXC (shaders) and the validation layers.
 - GPU: NVIDIA GeForce RTX 4060 Laptop GPU, driver 621.24, Vulkan 1.4.357; ray query, acceleration structures and mesh shaders available.
+
+## M11: Clothing (in progress, model part; moved before M9)
+
+Started 2026-11-29. Clothes are made procedurally in code (user decision), from the body mesh itself:
+- **Garment system** (`engine/character/garment.h`, headless-safe): a garment definition (`data/defs/garments.json`) lists the body regions it covers in skeleton terms (bone + position along the bone, or a height band from any joint). The generator takes exactly those body triangles, lifts them by fabric thickness + a per-layer gap (3 mm per layer), and closes every open edge with a hem strip folded back to the skin. Every garment vertex is tied to one body vertex, so garments fit every DNA exactly, skin with the body's own weights, and the body triangles under them are never drawn (skin can't poke through); outer layers hide the inner layers' covered faces.
+- **Library (13):** briefs, bikini top/bottom, tank top, T-shirt, long-sleeve, sweatshirt, padded vest, shorts, jeans, leggings, socks, sneakers. The user's `.glb` bikini tops were a coverage reference only.
+- **Creator preview:** `--outfit tshirt,jeans,sneakers`, O cycles preset outfits; each garment is GPU-skinned with the skeleton. Screenshot: `docs/screenshots/creator_outfits.png`.
+- **Tests** (`test_garment.cpp`): all 13 build closed shells; worn garments hide the skin under them (7,332 of 26,756 body triangles for briefs + T-shirt + sweatshirt + jeans) and the sweatshirt hides all 3,415 T-shirt faces under it; fitted garments sit outside the skin; deterministic.
+- **Finding:** "position along the bone" is unreliable around the hips (the pelvis bone runs up and back), which left gaps at the waist and groin; hip and chest rules use height bands instead.
+
+Still to do in M11: clean hems (clip triangles along the coverage boundary instead of following body triangle edges, which looks jagged), shoes with soles and loose shapes (skirt flare), glasses, head coverings, piercings (surface anchors), prosthetics, the GPU depth-test poke-through check on extreme bodies, golden shots.
 
 ## M8: Rig builder and character runtime (in progress)
 

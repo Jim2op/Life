@@ -49,6 +49,7 @@
 #include <chrono>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 using namespace kiln;
 
@@ -203,6 +204,21 @@ int main(int argc, char** argv) {
     } else if (cl.has("--dna-seed")) {
       creator.randomize(static_cast<uint64_t>(cl.value_int("--dna-seed", 1)));
     }
+    // --outfit tshirt,jeans,sneakers (ids from data/defs/garments.json)
+    const std::string outfit(cl.value("--outfit", ""));
+    if (!outfit.empty()) {
+      std::vector<std::string> ids;
+      size_t start = 0;
+      while (start <= outfit.size()) {
+        const size_t comma = outfit.find(',', start);
+        ids.push_back(outfit.substr(start, comma == std::string::npos ? std::string::npos : comma - start));
+        if (comma == std::string::npos) break;
+        start = comma + 1;
+      }
+      std::vector<const char*> ptrs;
+      for (const std::string& id : ids) ptrs.push_back(id.c_str());
+      if (!creator.set_outfit(ptrs.data(), static_cast<uint32_t>(ptrs.size()))) return 1;
+    }
     sinit.creator = &creator;
       }
   sandbox::Scene scene;
@@ -253,6 +269,7 @@ int main(int argc, char** argv) {
       static uint64_t next_seed = 1;
       creator.randomize(next_seed++);  // a new random character
     }
+    if (kind == sandbox::SceneKind::Creator && window.input().pressed(platform::Key::O)) creator.next_outfit();
     if (kind == sandbox::SceneKind::Character) {
       using platform::Key;
       const platform::InputState& in = window.input();

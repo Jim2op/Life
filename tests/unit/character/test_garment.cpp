@@ -1,0 +1,142 @@
+// Procedural garments on the real cooked MakeHuman body + rig. Skipped without the cooked files.
+
+#include <doctest/doctest.h>
+#include <kiln/character/body.h>
+#include <kiln/character/garment.h>
+#include <kiln/core/file.h>
+#include <kiln/core/hash.h>
+
+#include <algorithm>
+#include <cstring>
+#include <filesystem>
+#include <map>
+#include <string>
+#include <vector>
+
+using namespace kiln;
+using namespace kiln::character;
+using math::Vec3;
+
+namespace {
+
+std::string repo(const char* rel) { return std::string(KILN_REPO_DIR) + "/" + rel; }
+
+struct Fixture {
+  core::Blob mesh_blob, rig_blob;
+  asset::MeshView mesh;
+  asset::RigView rig;
+  GarmentBody body;
+  core::Array<GarmentDef> defs;
+  bool ok = false;
+  Fixture() {
+    const std::string mp = repo("data/cooked/makehuman/characters/mh_base.kmesh");
+    const std::string rp = repo("data/cooked/makehuman/characters/mh_base.krig");
+    if (!std::filesystem::exists(mp) || !std::filesystem::exists(rp)) return;
+    REQUIRE(core::read_file(mp.c_str(), core::default_allocator(), mesh_blob) == core::FileError::None);
+    REQUIRE(core::read_file(rp.c_str(), core::default_allocator(), rig_blob) == core::FileError::None);
+    REQUIRE(mesh.open(mesh_blob.data(), mesh_blob.size()));
+    REQUIRE(rig.open(rig_blob.data(), rig_blob.size()));
+    if (!mesh.skinned()) return;
+    REQUIRE(body.init(mesh, rig));
+    core::Blob g;
+    REQUIRE(core::read_file(repo("data/defs/garments.json").c_str(), core::default_allocator(), g) == core::FileError::None);
+    const char* err = nullptr;
+    const bool loaded = load_garments(reinterpret_cast<const char*>(g.data()), g.size(), body, defs, &err);
+    if (!loaded) MESSAGE("garments: " << (err ? err : "?"));
+    REQUIRE(loaded);
+    ok = true;
+  }
+};
+
+Fixture& fx() {
+  static Fixture f;
+  return f;
+}
+
+}  // namespace
+
+TEST_CASE("garment: every garment in the library builds a closed shell over its region") {
+  Fixture& f = fx();
+  if (!f.ok) {
+    MESSAGE("cooked skinned MakeHuman body/rig missing: skipped");
+    return;
+  }
+  CHECK(f.defs.size() >= 12);
+  for (const GarmentDef& d : f.defs) {
+    GarmentMesh m;
+    REQUIRE_MESSAGE(build_garment(d, f.body, m), d.id.view());
+    CHECK(m.body_triangles.size() > 50);
+    CHECK(m.indices.size() % 3 == 0);
+    for (uint32_t s : m.source) CHECK(s < f.body.vertex_count());
+    for (float l : m.lift) CHECK(l > 0.0f);
+    CHECK(m.offset == doctest::Approx(d.thickness + kLayerGap * static_cast<float>(d.layer)));
+    // Closed: with the hem strips, every edge between two outer-surface vertices is used twice.
+    std::map<uint64_t, int> use;
+    for (size_t t = 0; t < m.indices.size(); t += 3)
+      for (int k = 0; k < 3; ++k) {
+        const uint32_t a = f.body.weld(m.source[m.indices[t + k]]), b = f.body.weld(m.source[m.indices[t + (k + 1) % 3]]);
+        const bool outer_a = m.lift[m.indices[t + k]] > 0.001f, outer_b = m.lift[m.indices[t + (k + 1) % 3]] > 0.001f;
+        if (outer_a && outer_b) ++use[(uint64_t{std::min(a, b)} << 32) | std::max(a, b)];
+      }
+    int open = 0;
+    for (const auto& [e, n] : use) open += n != 2;
+    CHECK_MESSAGE(open == 0, d.id.view() << ": " << open << " outer edges not shared by exactly two triangles");
+  }
+}
+
+TEST_CASE("garment: worn garments hide the skin under them, outer layers hide inner faces") {
+  Fixture& f = fx();
+  if (!f.ok) return;
+  const char* outfit[] = {"briefs", "tshirt", "hoodie", "jeans"};
+  GarmentMesh meshes[4];
+  const GarmentMesh* mp[4];
+  const GarmentDef* dp[4];
+  for (int i = 0; i < 4; ++i) {
+    dp[i] = find_garment(f.defs, outfit[i]);
+    REQUIRE(dp[i]);
+    REQUIRE(build_garment(*dp[i], f.body, meshes[i]));
+    mp[i] = &meshes[i];
+  }
+  core::Array<uint8_t> body_vis;
+  core::Array<uint8_t> gvis[4];
+  visible_triangles(f.body, mp, dp, 4, body_vis, gvis);
+  uint32_t hidden = 0;
+  for (uint8_t v : body_vis) hidden += v == 0;
+  for (int i = 0; i < 4; ++i)
+    for (uint32_t t : meshes[i].body_triangles) CHECK(body_vis[t] == 0);
+  // The hoodie (layer 3) covers every t-shirt (layer 2) triangle it overlaps: those are hidden.
+  uint32_t tshirt_hidden = 0;
+  for (size_t k = 0; k < meshes[1].body_triangles.size(); ++k) tshirt_hidden += gvis[1][k] == 0;
+  MESSAGE("body triangles hidden: " << hidden << " of " << f.body.triangle_count() << "; t-shirt faces under the hoodie: "
+                                    << tshirt_hidden << " of " << meshes[1].body_triangles.size());
+  CHECK(tshirt_hidden > meshes[1].body_triangles.size() / 2);
+  // Nothing hides the hoodie (outermost here).
+  for (uint8_t v : gvis[2]) CHECK(v == 1);
+}
+
+TEST_CASE("garment: fitted garments sit outside the shaped skin by their offset, for any body") {
+  Fixture& f = fx();
+  if (!f.ok) return;
+  // The fit only uses positions + normals: check it on a synthetic shaped body (base mesh pushed
+  // outward), so this test doesn't need the shape pipeline.
+  const uint32_t nv = f.body.vertex_count();
+  std::vector<Vec3> p(nv), n(nv);
+  for (uint32_t v = 0; v < nv; ++v) {
+    n[v] = f.mesh.normal(v);
+    p[v] = f.mesh.position(v) + n[v] * 0.01f;
+  }
+  const GarmentDef* d = find_garment(f.defs, "jeans");
+  REQUIRE(d);
+  GarmentMesh m;
+  REQUIRE(build_garment(*d, f.body, m));
+  std::vector<Vec3> gp(m.source.size()), gn(m.source.size());
+  fit_garment(m, p.data(), n.data(), gp.data(), gn.data());
+  float worst = 1e9f;
+  for (size_t i = 0; i < gp.size(); ++i) worst = std::min(worst, math::dot(gp[i] - p[m.source[i]], n[m.source[i]]));
+  CHECK(worst > 0.0f);  // every garment vertex is above its skin vertex
+  // Deterministic.
+  GarmentMesh m2;
+  REQUIRE(build_garment(*d, f.body, m2));
+  REQUIRE(m2.indices.size() == m.indices.size());
+  CHECK(std::memcmp(m.indices.data(), m2.indices.data(), m.indices.size() * 4) == 0);
+}

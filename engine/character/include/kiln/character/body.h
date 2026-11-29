@@ -53,6 +53,7 @@ class BodyBuilder {
   // Per-triangle fold flags for `positions` (1 = folded against its neighbourhood).
   void folded(const math::Vec3* positions, uint8_t* out) const;
   bool neutral_crease(uint32_t triangle) const { return crease_[triangle] != 0; }
+  const uint32_t* weld() const { return weld_.data(); }  // vertex -> canonical vertex (seam copies welded)
 
  private:
   uint32_t repair(math::Vec3* positions, BodyStats& stats) const;

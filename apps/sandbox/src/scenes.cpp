@@ -264,8 +264,9 @@ bool Scene::build_meshes(const SceneInit& init) {
       inst.push_back(make_instance(Vec3{0, 0, 0.9f} - center * s, id, {s, s, s}, {0.85f, 0.85f, 0.8f}, 0.35f, 0.0f));
     }
   } else if (kind_ == SceneKind::Body || kind_ == SceneKind::Creator) {
-    // The body: one instance in the per-frame buffer (its texture index can change on hot reload).
-    dynamic_count_ = 1;
+    // The body: one instance in the per-frame buffer (its texture index can change on hot reload),
+    // plus one per worn garment in the creator scene.
+    dynamic_count_ = kind_ == SceneKind::Creator ? 1 + CreatorPreview::kMaxGarments : 1;
     if (!rhi::create_buffer(*device_, size_t{kSlots} * sizeof(GpuInstance),
                             VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
                             rhi::MemoryUsage::Upload, dynamic_))
@@ -308,7 +309,13 @@ void Scene::update(uint32_t slot) {
     const render::GpuMesh* m = kind_ == SceneKind::Body ? gpu_->mesh(body_mesh_) : nullptr;
     const uint32_t tex = gpu_->texture(body_texture_);
     const float lift = kind_ == SceneKind::Creator ? creator_->floor_offset() : m != nullptr ? -m->aabb_min.y : 0.0f;  // feet on the ground
-    auto* out = static_cast<GpuInstance*>(dynamic_.mapped) + slot_;
+    auto* out = static_cast<GpuInstance*>(dynamic_.mapped) + size_t{slot_} * dynamic_count_;
+    if (kind_ == SceneKind::Creator)
+      for (uint32_t g = 0; g < creator_->garment_count(); ++g) {
+        const CreatorPreview::GarmentDraw d = creator_->garment_draw(g);
+        out[1 + g] = make_instance({0, lift, 0}, Quat::identity(), {1, 1, 1}, {d.color[0], d.color[1], d.color[2]},
+                                   d.roughness, 0.0f);
+      }
     // Untextured until the skin streams in: a neutral clay colour.
     const Vec3 color = tex != rhi::kInvalidBindless ? Vec3{1, 1, 1} : Vec3{0.7f, 0.66f, 0.62f};
     *out = make_instance({0, lift, 0}, Quat::identity(), {1, 1, 1}, color, 0.55f, 0.0f, tex, 1.0f);
@@ -377,6 +384,15 @@ void Scene::draw(VkCommandBuffer cmd, VkExtent2D extent, const render::Camera& c
     vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
     vkCmdBindIndexBuffer(cmd, creator_->index_buffer(), 0, VK_INDEX_TYPE_UINT32);
     vkCmdDrawIndexed(cmd, creator_->index_count(), 1, 0, 0, 0);
+    for (uint32_t g = 0; g < creator_->garment_count(); ++g) {
+      const CreatorPreview::GarmentDraw d = creator_->garment_draw(g);
+      if (d.index_count == 0) continue;
+      push.vertices = d.vertices;
+      push.instances = dynamic_base + VkDeviceAddress{1 + g} * sizeof(GpuInstance);
+      vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
+      vkCmdBindIndexBuffer(cmd, d.indices, 0, VK_INDEX_TYPE_UINT32);
+      vkCmdDrawIndexed(cmd, d.index_count, 1, 0, 0, 0);
+    }
   }
   if (kind_ == SceneKind::Body) {
     const render::GpuMesh* m = gpu_->mesh(body_mesh_);

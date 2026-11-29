@@ -1,0 +1,470 @@
+{
+ "about": "Procedural garments (engine/character/garment.h): generated in code from the body mesh by these coverage rules. Our own CC0 data. Coverage reference for the bikini top: the user's models in temp models/ (shape reference only, no geometry used).",
+ "garments": [
+  {
+   "id": "briefs",
+   "name": "Briefs",
+   "slot": "underwear",
+   "layer": 1,
+   "thickness": 0.0012,
+   "color": [
+    0.85,
+    0.85,
+    0.86
+   ],
+   "roughness": 0.8,
+   "cover": [
+    {
+     "joint": "pelvis",
+     "y_from": -1.0,
+     "y_to": 0.05
+    },
+    {
+     "joint": "thigh_l",
+     "y_from": -0.11
+    },
+    {
+     "joint": "thigh_r",
+     "y_from": -0.11
+    }
+   ]
+  },
+  {
+   "id": "bikini_top",
+   "name": "Bikini top",
+   "slot": "underwear",
+   "layer": 1,
+   "thickness": 0.0015,
+   "color": [
+    0.75,
+    0.12,
+    0.16
+   ],
+   "roughness": 0.55,
+   "cover": [
+    {
+     "joint": "breast_l",
+     "min_weight": 0.3
+    },
+    {
+     "joint": "breast_r",
+     "min_weight": 0.3
+    },
+    {
+     "joint": "spine_03",
+     "ref": "breast_l",
+     "y_from": -0.07,
+     "y_to": 0.035
+    },
+    {
+     "joint": "spine_02",
+     "ref": "breast_l",
+     "y_from": -0.07,
+     "y_to": 0.035
+    }
+   ]
+  },
+  {
+   "id": "bikini_bottom",
+   "name": "Bikini bottom",
+   "slot": "underwear",
+   "layer": 1,
+   "thickness": 0.0015,
+   "color": [
+    0.75,
+    0.12,
+    0.16
+   ],
+   "roughness": 0.55,
+   "cover": [
+    {
+     "joint": "pelvis",
+     "y_from": -1.0,
+     "y_to": 0.02
+    },
+    {
+     "joint": "thigh_l",
+     "y_from": -0.085
+    },
+    {
+     "joint": "thigh_r",
+     "y_from": -0.085
+    }
+   ]
+  },
+  {
+   "id": "tank_top",
+   "name": "Tank top",
+   "slot": "base",
+   "layer": 2,
+   "thickness": 0.0018,
+   "color": [
+    0.92,
+    0.92,
+    0.9
+   ],
+   "roughness": 0.85,
+   "cover": [
+    {
+     "joint": "pelvis",
+     "y_from": -0.02
+    },
+    {
+     "joint": "spine_01"
+    },
+    {
+     "joint": "spine_02"
+    },
+    {
+     "joint": "spine_03",
+     "to": 0.75
+    }
+   ]
+  },
+  {
+   "id": "tshirt",
+   "name": "T-shirt",
+   "slot": "base",
+   "layer": 2,
+   "thickness": 0.002,
+   "color": [
+    0.1,
+    0.11,
+    0.13
+   ],
+   "roughness": 0.9,
+   "cover": [
+    {
+     "joint": "pelvis",
+     "y_from": -0.02
+    },
+    {
+     "joint": "spine_01"
+    },
+    {
+     "joint": "spine_02"
+    },
+    {
+     "joint": "spine_03"
+    },
+    {
+     "joint": "clavicle_l"
+    },
+    {
+     "joint": "clavicle_r"
+    },
+    {
+     "joint": "neck_01",
+     "to": 0.12
+    },
+    {
+     "joint": "upperarm_l",
+     "to": 0.45
+    },
+    {
+     "joint": "upperarm_r",
+     "to": 0.45
+    }
+   ]
+  },
+  {
+   "id": "longsleeve",
+   "name": "Long-sleeve top",
+   "slot": "base",
+   "layer": 2,
+   "thickness": 0.002,
+   "color": [
+    0.55,
+    0.13,
+    0.12
+   ],
+   "roughness": 0.9,
+   "cover": [
+    {
+     "joint": "pelvis",
+     "y_from": -0.02
+    },
+    {
+     "joint": "spine_01"
+    },
+    {
+     "joint": "spine_02"
+    },
+    {
+     "joint": "spine_03"
+    },
+    {
+     "joint": "clavicle_l"
+    },
+    {
+     "joint": "clavicle_r"
+    },
+    {
+     "joint": "neck_01",
+     "to": 0.12
+    },
+    {
+     "joint": "upperarm_l"
+    },
+    {
+     "joint": "upperarm_r"
+    },
+    {
+     "joint": "lowerarm_l",
+     "to": 0.9
+    },
+    {
+     "joint": "lowerarm_r",
+     "to": 0.9
+    }
+   ]
+  },
+  {
+   "id": "hoodie",
+   "name": "Sweatshirt",
+   "slot": "mid",
+   "layer": 3,
+   "thickness": 0.004,
+   "color": [
+    0.32,
+    0.35,
+    0.4
+   ],
+   "roughness": 0.95,
+   "cover": [
+    {
+     "joint": "pelvis",
+     "y_from": -0.05
+    },
+    {
+     "joint": "spine_01"
+    },
+    {
+     "joint": "spine_02"
+    },
+    {
+     "joint": "spine_03"
+    },
+    {
+     "joint": "clavicle_l"
+    },
+    {
+     "joint": "clavicle_r"
+    },
+    {
+     "joint": "neck_01",
+     "to": 0.3
+    },
+    {
+     "joint": "upperarm_l"
+    },
+    {
+     "joint": "upperarm_r"
+    },
+    {
+     "joint": "lowerarm_l",
+     "to": 0.95
+    },
+    {
+     "joint": "lowerarm_r",
+     "to": 0.95
+    }
+   ]
+  },
+  {
+   "id": "vest",
+   "name": "Padded vest",
+   "slot": "outer",
+   "layer": 4,
+   "thickness": 0.008,
+   "color": [
+    0.12,
+    0.2,
+    0.14
+   ],
+   "roughness": 0.6,
+   "cover": [
+    {
+     "joint": "pelvis",
+     "y_from": 0.0
+    },
+    {
+     "joint": "spine_01"
+    },
+    {
+     "joint": "spine_02"
+    },
+    {
+     "joint": "spine_03",
+     "to": 0.85
+    }
+   ]
+  },
+  {
+   "id": "shorts",
+   "name": "Shorts",
+   "slot": "legwear",
+   "layer": 2,
+   "thickness": 0.0025,
+   "color": [
+    0.2,
+    0.3,
+    0.45
+   ],
+   "roughness": 0.85,
+   "cover": [
+    {
+     "joint": "pelvis",
+     "y_from": -1.0,
+     "y_to": 0.07
+    },
+    {
+     "joint": "thigh_l",
+     "to": 0.45
+    },
+    {
+     "joint": "thigh_r",
+     "to": 0.45
+    }
+   ]
+  },
+  {
+   "id": "jeans",
+   "name": "Jeans",
+   "slot": "legwear",
+   "layer": 2,
+   "thickness": 0.003,
+   "color": [
+    0.12,
+    0.18,
+    0.32
+   ],
+   "roughness": 0.85,
+   "cover": [
+    {
+     "joint": "pelvis",
+     "y_from": -1.0,
+     "y_to": 0.07
+    },
+    {
+     "joint": "thigh_l"
+    },
+    {
+     "joint": "thigh_r"
+    },
+    {
+     "joint": "calf_l",
+     "to": 0.93
+    },
+    {
+     "joint": "calf_r",
+     "to": 0.93
+    }
+   ]
+  },
+  {
+   "id": "leggings",
+   "name": "Leggings",
+   "slot": "legwear",
+   "layer": 1,
+   "thickness": 0.0012,
+   "color": [
+    0.05,
+    0.05,
+    0.06
+   ],
+   "roughness": 0.45,
+   "cover": [
+    {
+     "joint": "pelvis",
+     "y_from": -1.0,
+     "y_to": 0.09
+    },
+    {
+     "joint": "thigh_l"
+    },
+    {
+     "joint": "thigh_r"
+    },
+    {
+     "joint": "calf_l",
+     "to": 0.97
+    },
+    {
+     "joint": "calf_r",
+     "to": 0.97
+    }
+   ]
+  },
+  {
+   "id": "socks",
+   "name": "Socks",
+   "slot": "socks",
+   "layer": 1,
+   "thickness": 0.0012,
+   "color": [
+    0.9,
+    0.9,
+    0.9
+   ],
+   "roughness": 0.95,
+   "cover": [
+    {
+     "joint": "calf_l",
+     "from": 0.78
+    },
+    {
+     "joint": "calf_r",
+     "from": 0.78
+    },
+    {
+     "joint": "foot_l"
+    },
+    {
+     "joint": "foot_r"
+    },
+    {
+     "joint": "ball_l"
+    },
+    {
+     "joint": "ball_r"
+    }
+   ]
+  },
+  {
+   "id": "sneakers",
+   "name": "Sneakers",
+   "slot": "shoes",
+   "layer": 3,
+   "thickness": 0.006,
+   "color": [
+    0.85,
+    0.85,
+    0.82
+   ],
+   "roughness": 0.6,
+   "cover": [
+    {
+     "joint": "calf_l",
+     "from": 0.93
+    },
+    {
+     "joint": "calf_r",
+     "from": 0.93
+    },
+    {
+     "joint": "foot_l"
+    },
+    {
+     "joint": "foot_r"
+    },
+    {
+     "joint": "ball_l"
+    },
+    {
+     "joint": "ball_r"
+    }
+   ]
+  }
+ ]
+}
