@@ -1,10 +1,10 @@
-# Sub-plan 02: AI skin pipeline (face presets + skin detail library)
+# Sub-plan 01b: AI skin pipeline (face presets + skin detail library)
 
-> **Status: written 2026-11-29, waiting for the user's approval. Nothing in this plan has started.** Per `CLAUDE.md`, no stage below starts (and nothing is downloaded, installed or called) until the user approves this sub-plan, and each download/install then needs its own explicit OK (§3.2).
+> **Status: written 2026-11-29; the user answered the open questions the same day (see the end of this file). Waiting for the user's approval of the plan as a whole. Nothing in it has started.** Per `CLAUDE.md`, no stage below starts (and nothing is downloaded, installed or called) until the user approves this sub-plan, and each download/install then needs its own explicit OK (§3.2).
 >
 > Source: the user's "AI Skin Pipeline Spec" (2026-11-29), imported and corrected to match this project. The master plan (`docs/master-plan.md`) and sub-plan 01 (`docs/plans/01-engine-and-character-creator.md`) win over this file where they conflict.
 >
-> This plan **supports Phase 1** (sub-plan 01: M8, M9, M12, M13). It's not a new phase. Naming note: the master plan reserves `02-networking.md` for Phase 2, so two files would start with `02`. See open question Q5.
+> This plan **supports Phase 1** (sub-plan 01: M8, M9, M12, M13). It's not a new phase, so it's numbered **01b** (first written as `02-ai-skin-pipeline.md`; renamed 2026-11-29 because the master plan reserves `02-networking.md` for Phase 2).
 
 **Audience:** Claude Code (builder) and the project owner.
 **Goal:** turn AI-generated portraits of **invented people** into game-ready, de-lit skin data for the character creator, plus a shared, mostly procedural skin-detail library. Everything is made by scripts Claude Code writes, runs on the dev machine (RTX 4060 laptop, 8 GB VRAM), and goes through our own cooker into the engine. Quality target: next-gen open-world realistic humans (master plan §3.4b). Nothing is copied from any game.
@@ -16,22 +16,22 @@
 | # | Original spec said | This plan says | Why |
 |---|---|---|---|
 | 1 | Bake the macro normal, cavity and thickness from "the MPFB high-res mesh" | There's no MPFB high-res mesh. The MPFB2 v2.0.18 base mesh has ~14k body vertices (19,158 in `base.obj` including helper geometry). The detail level comes from **M8's cook-time subdivision with morph transfer (~55k vertices)** in our own cooker, and the bakes come from that subdivided mesh | Matches the M8 "Photoreal human upgrade". Note: subdividing adds smoothness, not detail, so a macro-normal bake from it is close to flat. The useful bakes are **cavity/AO and thickness**. Pores and wrinkles come from Pipeline B |
-| 2 | Hand-made BC7/BC5 files; 16-bit PNG/EXR masters | Every runtime texture goes through **`tools/cooker`** (KTX2 + Basis Universal: ETC1S for colour, UASTC for normal/data), and `render::GpuAssets` transcodes it to **BC7** at load time (RGBA8 when the GPU has no BC). Two-channel BC5 normals, 16-bit input and EXR are **new cooker work** (§2.1) | The cooker is the one path into the engine (sub-plan 01 §1, M3). Today it reads 8-bit RGBA only and builds mips in sRGB space without renormalising normals |
+| 2 | Hand-made BC7/BC5 files; 8K 16-bit PNG/EXR masters | Every runtime texture goes through **`tools/cooker`** (KTX2 + Basis Universal: ETC1S for colour, UASTC for normal/data), and `render::GpuAssets` transcodes it to **BC7** at load time (RGBA8 when the GPU has no BC). Masters are **4K 16-bit PNG** (no 8K, no EXR: user decisions Q2, Q6, Q9). Two-channel BC5 normals and 16-bit input are **new cooker work** (§2.1) | The cooker is the one path into the engine (sub-plan 01 §1, M3). Today it reads 8-bit RGBA only and builds mips in sRGB space without renormalising normals |
 | 3 | Head albedo at 4096² "on the shared MPFB UV layout" | MakeHuman's default UV packs the **whole body into one 0–1 square**, so the face gets a small part of it. A 4K face needs a **head UV tile** (head + neck in their own tile, body in another, seam hidden at the neck). That's a mesh/UV change in the M8 cooker, with a cooked-mesh format version bump | Without it, a "4K head albedo" puts well under 1K of texels on the face |
 | 4 | Its own tone lookup table, overlay library and runtime blending | Tone and overlays **feed the M9 GPU skin compositor** (melanin/hemoglobin albedo model + freckles, moles, scars, tattoos, makeup, ageing, already planned there). The tone LUT and overlays are compositor inputs, not a separate system | One skin system. M9 already owns compositing into cached render targets |
 | 5 | 12 wrinkle masks driven by "each expression blendshape" | Wrinkle masks are driven by **M8's FACS rig (52 ARKit-named shapes)**. §5.3 maps each mask to FACS names | The FACS rig is planned in M8 and the wrinkle maps in M9 |
 | 6 | Face preset = MPFB head morph weights (JSON) | A face preset is **character DNA**: values in M8's **face slider catalogue** (`CharacterDNA.face`) plus skin parameters, plus a reference to its albedo asset. The fit solves catalogue values through our shape solver, not raw MPFB morphs. Any new DNA field needs a **schema version bump and a migration** (`CLAUDE.md` rule) | DNA is the canonical character data (sub-plan 01 §4). Raw morph weights would bypass the realism clamp and break if the catalogue changes |
-| 7 | A root `skin/` folder with `out/{face_id}/` outputs | Tooling in **`tools/skin/`**. Sources and 8K masters in **`data/source/skin/`** (git-ignored, with a SHA-256 manifest, like `data/source/makehuman/`). Spec cards and approvals tracked in `data/specs/skin/`. Cooked outputs through a cook manifest (`data/cook_skin.json`) into `data/cooked/skin/` | Canonical repo layout (master plan §2) |
+| 7 | A root `skin/` folder with `out/{face_id}/` outputs | Tooling in **`tools/skin/`**. Sources and 4K 16-bit masters in **`data/source/skin/`** (git-ignored, with a SHA-256 manifest, like `data/source/makehuman/`). Spec cards and approvals tracked in `data/specs/skin/`. Cooked outputs through a cook manifest (`data/cook_skin.json`) into `data/cooked/skin/` | Canonical repo layout (master plan §2) |
 | 8 | Spec cards in YAML | Spec cards in **JSON** | The project uses JSON everywhere (yyjson in the engine); Python's standard library reads JSON, not YAML |
 | 9 | Licences listed in a table, sources linked | Every licence is marked **"verify at download time against the official model card"**, for model code **and weights**. Every shipped file gets a row in `data/source/LICENSES.md`, written from the per-file manifest. AI-generated content may need a **store disclosure** (e.g. Steam) | Licences change and third-party summaries can be wrong. `CLAUDE.md`: no row, no ship |
-| 10 | "Setup Claude Code runs": install ComfyUI, models, Blender, etc. | Each download/install needs the user's **explicit OK** with name, source and size. Linux-compatible tools only. fal.ai sends data to an external service, so it needs approval, and `FAL_KEY` never enters the repo. These are **tools, not engine libraries**: sub-plan 01 §1's library table doesn't cover them, and none of them links into `engine/` or `tools/cooker` | Project rules (`CLAUDE.md`, master plan §3.0) |
+| 10 | "Setup Claude Code runs": install ComfyUI, models, Blender, etc. | Each download/install needs the user's **explicit OK** with name, source and size. Linux-compatible tools only. Generation is **local only** (user decision Q3). fal.ai would send data to an external service, so it's not used unless the user later approves it, and `FAL_KEY` would never enter the repo. These are **tools, not engine libraries**: sub-plan 01 §1's library table doesn't cover them, and none of them links into `engine/` or `tools/cooker` | Project rules (`CLAUDE.md`, master plan §3.0) |
 | 11 | Milestones S0–S4 stand alone | S0–S4 are **placed relative to M8/M9** (§9). S1 needs the M9 skin shader to judge results; A3/A4 need M8 (DNA, face catalogue, subdivision, head UV tile). Only S0 setup and the UV-independent procedural parts can start early, and only after approval | The pipeline's results can only be judged in our renderer |
 | 12 | Portrait albedo keeps whatever the photo has | **Eyebrows, eyelashes and stubble are removed from the albedo** (inpainted to skin). Brows and lashes are separate meshes/grooms (M10), and stubble is M10's texture layer. The eye region is masked out (M9 eye shader) | Otherwise brows and stubble render twice |
-| 13 | 3 shared body bases by tone (light, medium, deep) | The tone model already sets body colour, so body bases are **tone-neutral variation maps**, split by sex and age, not by tone (open question Q8) | Three tone bases would conflict with the melanin/hemoglobin model |
+| 13 | 3 shared body bases by tone (light, medium, deep) | The tone model already sets body colour, so body bases are **tone-neutral variation maps**, split by sex and age, not by tone: 4 bases, young/old × male/female (user decision Q8) | Three tone bases would conflict with the melanin/hemoglobin model |
 | 14 | Contact-sheet turntables rendered somewhere unspecified | Turntables render in **our engine** (`--dna --camera --screenshot`) under the M9 lighting presets (studio, daylight, night street) | QA must judge the real shader, not Blender's |
-| 15 | Outputs can be "regenerated" | AI generation **isn't bit-reproducible** across GPUs, drivers or library versions. The approved 8K masters are the source of truth and must be **archived** (open question Q6). Procedural outputs are bit-exact from seed + pinned versions | `CLAUDE.md`: deterministic character building; the cooker needs stable inputs |
-| 16 | Fit and projection only in Blender + MPFB2 | Landmark fit uses **our shape solver** (exported face-catalogue morph basis). Cavity/thickness bakes are **cooker work** (M8 already plans "the cooker bakes"). Blender is optional, for UV projection and debugging (open question Q7) | Keeps results consistent with runtime and deterministic. Avoids depending on the MPFB2 add-on's (GPL) modifier system |
-| 17 | Qwen-Image-Edit "local (quantized)" on 8 GB | Qwen-Image-Edit is a large model (on the order of 20B parameters; **check at S0**). Even 4-bit may not fit 8 GB and need CPU offload (slow). S0 measures it, and the fallback is fal.ai (with approval) or klein 4B edits | Hardware fact (master plan §5: RTX 4060 laptop, 8 GB) |
+| 15 | Outputs can be "regenerated" | AI generation **isn't bit-reproducible** across GPUs, drivers or library versions. The approved 4K masters are the source of truth and must be **kept** (with a backup: §10). Procedural outputs are bit-exact from seed + pinned versions | `CLAUDE.md`: deterministic character building; the cooker needs stable inputs |
+| 16 | Fit and projection only in Blender + MPFB2 | Landmark fit uses **our shape solver** (exported face-catalogue morph basis). Cavity/thickness bakes are **cooker work** (M8 already plans "the cooker bakes"). UV projection is **our own rasteriser script** (user decision Q7). Blender is optional, for debugging only, and isn't installed unless needed | Keeps results consistent with runtime and deterministic. Avoids depending on the MPFB2 add-on's (GPL) modifier system |
+| 17 | Qwen-Image-Edit "local (quantized)" on 8 GB | Qwen-Image-Edit is a large model (on the order of 20B parameters; **check at S0**). Even 4-bit may not fit 8 GB and need CPU offload (slow). S0 measures it. Since generation is local only, the fallback is CPU offload or klein 4B edits | Hardware fact (master plan §5: RTX 4060 laptop, 8 GB) |
 
 ---
 
@@ -40,7 +40,7 @@
 The pipeline produces **face presets** (an invented person's face shape + skin) and a **shared skin-detail library**. Faces are generated by AI; detail maps are generated by script; nothing is photo-scanned.
 
 **In scope**
-- Per face preset: a **de-lit head albedo** (4K runtime, 8K master) on the **head UV tile** (change 3), storing only local variation (change 4, §6.1), and a **face preset file**: DNA face-catalogue values, skin parameters (melanin, hemoglobin, olive shift, age) and the albedo asset id (change 6).
+- Per face preset: a **de-lit head albedo** (4K runtime, 4K 16-bit master) on the **head UV tile** (change 3), storing only local variation (change 4, §6.1), and a **face preset file**: DNA face-catalogue values, skin parameters (melanin, hemoglobin, olive shift, age) and the albedo asset id (change 6).
 - Shared detail maps: pore tiles by face zone, region masks (roughness, SSS strength, cavity, thickness), wrinkle normals + masks.
 - Skin-tone data (tone LUT) and an overlay library, both **inputs to the M9 skin compositor**.
 - Body skin: tone-neutral body variation maps (change 13), toned at run time by the compositor, with a neck blend mask to the head tile.
@@ -58,9 +58,9 @@ Only the **albedo is unique per face**. Everything else is shared and driven by 
 
 | Map | Per face or shared | Runtime resolution | Source → cooked (cooker `kind`) | Made by |
 |---|---|---|---|---|
-| Head albedo (de-lit, local variation) | Per face | 4096² on the head tile | 8K 16-bit PNG → KTX2 ETC1S/UASTC `color` → BC7 | Pipeline A |
+| Head albedo (de-lit, local variation) | Per face | 4096² on the head tile | 4K 16-bit PNG → KTX2 ETC1S/UASTC `color` → BC7 | Pipeline A |
 | Face preset | Per face | — | JSON (DNA face + skin values + albedo id) | Pipeline A (A3) |
-| Body variation (tone-neutral) | Shared, few bases (Q8) | 4096² on the body tile | `color` → BC7 | Pipeline A (A7) + C |
+| Body variation (tone-neutral) | Shared, 4 bases (young/old × male/female) | 4096² on the body tile | `color` → BC7 | Pipeline A (A7) + C |
 | Cavity/AO, thickness | Shared | 2048²–4096² | baked by the cooker from the M8 subdivided mesh, `data` | Cooker (M8) |
 | Micro pore normal tiles | Shared, 6 zones | 1024², tiled 20–40× | `normal` (RG; BC5 once §2.1 lands, BC7 until then) | Pipeline B |
 | Region masks | Shared | 2048² | R roughness, G SSS strength, B cavity, A thickness, `data` → BC7 | Pipeline B + cooker bakes |
@@ -70,14 +70,14 @@ Only the **albedo is unique per face**. Everything else is shared and driven by 
 | Tone LUT | Shared | small 2D table | `data` (or a JSON table the compositor uploads) | Pipeline C |
 | Overlays | Shared library | 2048² | RGBA `color` (+ `normal` for scars) | Pipeline C |
 
-Source masters stay at **8K, 16-bit PNG** in `data/source/skin/` so later upscaling or re-baking never starts from compressed files. EXR is only needed if a stage really needs float range (Q9).
+Source masters are **4K, 16-bit PNG** in `data/source/skin/` (no 8K: user decision Q2/Q6), so re-baking and re-cooking never start from compressed files. **No EXR** (Q9): 16-bit PNG has enough precision for albedo, masks and height, and needs no new library.
 
-**Memory check (master plan §3.5, VRAM ≤ 7 GB on minimum spec):** a 4K BC7 albedo with mips is about 21 MB per unique face, and an 8K one about 85 MB. Unique albedos load only for close characters (LOD0/LOD1). Crowds use M13's baked atlases at lower resolution. M13's per-character GPU memory report covers this.
+**Memory check (master plan §3.5, VRAM ≤ 7 GB on minimum spec):** a 4K BC7 albedo with mips is about 21 MB per unique face. Unique albedos load only for close characters (LOD0/LOD1). Crowds use M13's baked atlases at lower resolution. M13's per-character GPU memory report covers this.
 
 ### 2.1 Cooker and engine work this plan needs (owned by M8/M9, listed here so it isn't forgotten)
 1. **Head UV tile** (M8): split head + neck into their own UV tile at cook time, hide the seam at the neck, keep morph transfer and subdivision intact; bump the cooked mesh version.
 2. **Subdivided-mesh bakes** (M8): cavity/AO and thickness (ray-cast through the mesh: ears and nostrils are thin) from the ~55k-vertex mesh into the head/body tiles.
-3. **16-bit PNG input** (cooker): stb_image already reads 16-bit PNG (`stbi_load_16`), so no new library. EXR would need a new library (e.g. tinyexr), which isn't in sub-plan 01 §1, so it needs the user's OK (Q9).
+3. **16-bit PNG input** (cooker): stb_image already reads 16-bit PNG (`stbi_load_16`), so no new library. EXR isn't used (Q9), so no EXR library is added.
 4. **Two-channel normals** (cooker + `GpuAssets`): cook RG normal maps (UASTC) and transcode to **BC5** (libktx supports a BC5 target), with Z rebuilt in the shader. A new `TextureKind` or flag means bumping the texture format version.
 5. **Correct mips** (cooker): build colour mips in linear space (today the box filter averages sRGB values), and renormalise normal-map mips (or use a Toksvig-style roughness adjustment).
 6. **Per-asset quality settings** in the cook manifest (Basis quality/level per texture), so albedo can use UASTC when ETC1S shows banding.
@@ -93,16 +93,15 @@ Source masters stay at **8K, 16-bit PNG** in `data/source/skin/` so later upscal
 
 | Tool | Job | Runs | Licence (to verify at download) | Output ships? |
 |---|---|---|---|---|
-| FLUX.2 klein 4B | Portraits, skin close-ups, overlay designs, edits | Local (ComfyUI) or fal.ai (Q3) | Apache 2.0 (claimed): **verify at download time against the official model card** | Yes |
-| Qwen-Image-Edit | Same-identity side views, cleanup edits | Local (quantized, if it fits: change 17) or online | Apache 2.0 (claimed): **verify at download time against the official model card** | Yes |
-| Z-Image | Backup generator | Local or online | Apache 2.0 (claimed): **verify at download time against the official model card** | Yes |
+| FLUX.2 klein 4B | Portraits, skin close-ups, overlay designs, edits | Local (ComfyUI) | Apache 2.0 (claimed): **verify at download time against the official model card** | Yes |
+| Qwen-Image-Edit | Same-identity side views, cleanup edits | Local (quantized, if it fits: change 17) | Apache 2.0 (claimed): **verify at download time against the official model card** | Yes |
+| Z-Image | Backup generator | Local | Apache 2.0 (claimed): **verify at download time against the official model card** | Yes |
 | MediaPipe Face Landmarker | 478 facial landmarks for fitting and alignment | Local | Apache 2.0 (claimed, library and `.task` model): **verify at download time against the official model card** | No (data only) |
 | Real-ESRGAN | 2–4× upscaling | Local | BSD-3 (claimed for the code; **the weights' licence must be checked separately**): **verify at download time against the official model card** | Yes |
 | ComfyUI | Runs the image models; scripts call its HTTP API | Local | GPL-3.0 | Tool only, never vendored. Every custom node has its own licence: check each one |
-| Blender (headless), optional | UV projection, debugging (change 16) | Local | GPL tool. MPFB2 add-on is GPL code (we only ever fetched MPFB **data**, CC0) | Tool only |
+| Blender (headless), optional | Debugging only (projection is our own script: change 16) | Local | GPL tool. MPFB2 add-on is GPL code (we only ever fetched MPFB **data**, CC0) | Tool only |
 | Python + NumPy, SciPy, OpenCV | De-lighting, map derivation, QA | Local | BSD / Apache-2.0 (OpenCV 4.5+): verify at install | Our code |
 | PyTorch (if Real-ESRGAN runs on it) | Upscaler runtime | Local | BSD-style: verify at install | Tool only |
-| fal.ai client (optional) | Online backend | External service | verify at install | Tool only |
 | ~~FLUX.2 dev / klein 9B~~ | — | — | Non-commercial | **Not used** |
 | ~~Ubisoft CHORD~~ | — | — | Research-only | **Not used** |
 
@@ -113,14 +112,14 @@ These are **tools, not engine libraries**. Sub-plan 01 §1's library table gover
 **Store disclosure:** stores may require disclosing AI-generated content. Steam's content survey, for example, asks about pre-generated AI content. Record it now. Phase 7 (launch readiness) checks each store's current rules.
 
 ### 3.2 Approval rules
-- **Every download or install needs the user's explicit OK in chat first**, stating the name, the official source URL and the size: ComfyUI (and each custom node), each set of model weights (klein 4B, Qwen-Image-Edit, Z-Image, Real-ESRGAN, MediaPipe Face Landmarker `.task`), Blender, the Python packages (a pinned `tools/skin/requirements.txt`; PyTorch with CUDA is several GB), the fal.ai client and the optional Blender MCP server. One approval covers one item.
+- **Every download or install needs the user's explicit OK in chat first**, stating the name, the official source URL and the size: ComfyUI (and each custom node), each set of model weights (klein 4B, Qwen-Image-Edit, Z-Image, Real-ESRGAN, MediaPipe Face Landmarker `.task`), Blender, the Python packages (a pinned `tools/skin/requirements.txt`; PyTorch with CUDA is several GB), and the optional Blender and Blender MCP server. One approval covers one item.
 - **Linux-compatible tools only** (master plan §3.0, Windows and Linux both first-class). ComfyUI, Blender, PyTorch, OpenCV, MediaPipe (Linux x64) and Real-ESRGAN all run on Linux. Every script is plain Python run with `python -I`, uses `pathlib`/UTF-8 paths, and has no Windows-only calls. Until a Linux environment exists (STATUS "Needs you" §5) the Linux path is untested; record that gap in STATUS.md.
-- **fal.ai is an external service.** Using it sends prompts and images to a third party, so it needs the user's approval (and a budget, Q3) before the first call. `FAL_KEY` lives only in the user's environment. It's never written to a file in the repo, a log, a manifest or a commit. Prompts never contain personal data. The default backend is `local`.
+- **Local only (user decision Q3).** There's no online backend in v1. If the user later approves fal.ai, that sends prompts and images to a third party: it needs approval and a budget first, `FAL_KEY` lives only in the user's environment (never in a repo file, log, manifest or commit), and prompts never contain personal data.
 - Downloaded files are untrusted: each goes into its own new folder under `data/source/skin/` (or a tools cache), its SHA-256 goes in the manifest, and scripts take paths as arguments rather than running from inside a download.
 - The optional **Blender MCP server** is for interactive debugging only and needs its own approval. Production stays in headless scripts.
 
 ### 3.3 Hardware
-RTX 4060 laptop, 8 GB VRAM. One model loaded at a time, quantized. S0 measures time per image and peak VRAM for each model and records them in STATUS.md. If local generation is too slow for big batches, the same scripts switch to `--backend fal` (only after approval).
+RTX 4060 laptop, 8 GB VRAM. One model loaded at a time, quantized. S0 measures time per image and peak VRAM for each model and records them in STATUS.md. Generation is local only, so big batches run overnight (`batch`). If that's too slow, the options go back to the user.
 
 ---
 
@@ -157,7 +156,7 @@ The edit model takes the chosen front image and makes left/right three-quarter v
 **DNA contract:** a face preset is applied by writing DNA values. If a preset needs a field DNA doesn't have (e.g. `skin.faceAlbedo: <asset id>`), it's added in M8. If M8's schema 1 has already shipped by then, that's a **schema version bump + `migrate_v1_to_v2()`**, as `CLAUDE.md` requires. The dev-only slider panel (M12) and the M11b character library can show and save presets like any other DNA.
 
 ### A4. Project into UV space
-1. Render each view's projection onto the fitted, **subdivided** head (M8) into the **head UV tile**: our own rasteriser script, or Blender headless (Q7).
+1. Render each view's projection onto the fitted, **subdivided** head (M8) into the **head UV tile**: with **our own rasteriser script** (Q7: deterministic, no Blender install).
 2. Weight each pixel by how directly that view faces the surface, with a falloff near silhouettes.
 3. Blend views with seam-aware (Poisson) blending.
 4. Fill what no view covers (back of head, under the chin, inside the ears) from a neutral template skin.
@@ -170,10 +169,10 @@ The edit model takes the chosen front image and makes left/right three-quarter v
 4. **Leftover cleanup:** an edit-model pass on the UV texture ("remove shadows and highlights, keep skin detail"), only inside masks the QA flags.
 
 ### A6. Upscale and finish
-Real-ESRGAN to the 8K master → move pore-scale detail out of the albedo into the detail normals (Pipeline B) → colour-calibrate (see QA) → write the 16-bit master to `data/source/skin/faces/<id>/` with its manifest → on approval, add a cook-manifest entry (`data/cook_skin.json`) and let **the cooker** produce the 4K runtime texture.
+Real-ESRGAN up to the 4K master (only when the generated views are below the needed resolution) → move pore-scale detail out of the albedo into the detail normals (Pipeline B) → colour-calibrate (see QA) → write the 16-bit master to `data/source/skin/faces/<id>/` with its manifest → on approval, add a cook-manifest entry (`data/cook_skin.json`) and let **the cooker** produce the 4K runtime texture.
 
 ### A7. Body
-The same process with a front and back full-body generation in a plain fitted bodysuit, but only to make a few **tone-neutral body variation bases** (Q8). Body tone comes from the compositor's tone model, and a neck blend mask matches the head tile to the body tile.
+The same process with a front and back full-body generation in a plain fitted bodysuit, but only to make **4 tone-neutral body variation bases** (young/old × male/female, Q8). Body tone comes from the compositor's tone model, and a neck blend mask matches the head tile to the body tile.
 
 ---
 
@@ -279,12 +278,12 @@ tools/skin/                      # pipeline tooling (Python, run with python -I)
   comfy/workflows/*.json         # ComfyUI API-format workflows (generate, edit, upscale)
   stages/  a1_generate.py a2_views.py a3_fit.py a4_project.py a5_delight.py a6_finish.py
            b_detail.py c_tone_lut.py c_overlays.py
-  blender/                       # optional headless bpy scripts (projection, turntable debug)
+  blender/                       # optional headless bpy debug scripts (only if Blender is approved)
   qa/  checks.py contact_sheet.py
   fetch_skin_tools.py            # fetches approved weights/tools, verifies SHA-256
 data/specs/skin/                 # tracked, small: faces/*.json spec cards, presets/*.json,
                                  # landmark_map.json, mask_points.json, approvals.json
-data/source/skin/                # git-ignored: weights cache, candidates, 8K 16-bit masters,
+data/source/skin/                # git-ignored: weights cache, candidates, 4K 16-bit masters,
                                  # per-file manifest.json + MANIFEST.sha256
 data/cook_skin.json              # cook manifest: approved masters → data/cooked/skin/
 ```
@@ -292,12 +291,12 @@ data/cook_skin.json              # cook manifest: approved masters → data/cook
 `/data/source/skin/` is added to `.gitignore` in S0 (like `/data/source/makehuman/`).
 
 **Commands**
-- `python -I tools/skin/skin.py face --spec data/specs/skin/faces/f017.json [--backend local|fal]`: runs A1–A6 for one face and stops for the user's pick after A1.
+- `python -I tools/skin/skin.py face --spec data/specs/skin/faces/f017.json `: runs A1–A6 for one face and stops for the user's pick after A1.
 - `... batch --specs data/specs/skin/faces/ --n 20`: overnight batch ending with a contact sheet.
 - `... detail` / `... overlays` / `... tone-lut`: build the shared library.
 - `... qa --face f017` and `... approve f017`: checks + sign-off. Approval adds the face's entries to `data/cook_skin.json`, writes its `LICENSES.md` rows, and records the approval date. The cooker then produces the runtime files.
 
-**Per-file manifest** (`data/source/skin/**/manifest.json`): generator (model + exact version/checkpoint hash, or our script + git commit), workflow hash, prompt and negative prompt, seed, parameters, backend (local/fal), licence (as verified at download), source file SHA-256, check results, approval date.
+**Per-file manifest** (`data/source/skin/**/manifest.json`): generator (model + exact version/checkpoint hash, or our script + git commit), workflow hash, prompt and negative prompt, seed, parameters, backend (local), licence (as verified at download), source file SHA-256, check results, approval date.
 
 **`LICENSES.md` rows** are written from the manifest, one row per shipped file: path, `generated: <model + version> via tools/skin/<stage>, prompt "<…>", seed <n>, params <…>` (or `generated: tools/skin/<script> seed <n>` for procedural maps), author "Kiln project (Claude Code), AI-generated with <model>", licence, date. A downloaded tool or weight that never ships still gets a row in a "Tools (not shipped)" table, so its source and licence are on record.
 
@@ -305,7 +304,7 @@ data/cook_skin.json              # cook manifest: approved masters → data/cook
 
 ## 9. Milestones and placement
 
-Order rule: S-milestones follow the gates below. **Nothing starts before the user approves this sub-plan**, and running any S-stage in parallel with an M-milestone is an exception to "one milestone at a time" that the user has to grant (Q10).
+Order rule: S-milestones follow the gates below. **Nothing starts before the user approves this sub-plan.** S-stages may run alongside M-milestones where their dependencies allow (the user removed the "one milestone at a time" rule on 2026-11-29, Q10).
 
 | Stage | Needs first | Can start | Exit (done when) |
 |---|---|---|---|
@@ -327,29 +326,27 @@ Order rule: S-milestones follow the gates below. **Nothing starts before the use
 | AI output legal status / store rules | Record generator per file; store disclosure checked in Phase 7 |
 | Baked lighting survives de-lighting | Controlled lighting at generation, QA checks, review under 3 lighting presets in our renderer |
 | "AI skin" looks plastic | Pores live in procedural normals, not the albedo; detail-sharpness check |
-| Masters can't be regenerated bit-for-bit | Archive approved masters (Q6); SHA-256 manifest |
-| 8 GB VRAM too small for the edit model | Measure in S0; offload, fal.ai (approved) or klein 4B edits |
+| Masters can't be regenerated bit-for-bit | Keep the approved 4K masters (about 50 MB each, ~2–4 GB for 40 faces plus bases) git-ignored in `data/source/skin/` with a SHA-256 manifest; the user keeps a backup copy |
+| 8 GB VRAM too small for the edit model | Measure in S0; CPU offload or klein 4B edits (local only) |
 | Linux untested | Plain Python, cross-platform tools; record the gap until a Linux environment exists |
 
 ---
 
 ## Open questions
 
-**Settled by the existing plans**
-- **Q1 Should face presets also drive ear and neck shape?** *Partly settled.* Neck shape is a **body** slider (neck length, neck thickness in `body_sliders.json`), so face presets don't set it. **Still open:** whether presets fit the ears. The ears are only visible in the profile views, and their keys depend on M8's face catalogue.
-- **Q4 Androgynous / non-binary preset set in v1?** *Partly settled.* DNA `sex` is a continuous 0–1 blend, so androgynous faces work with no new code. **Still open:** whether v1's 40 faces include a dedicated set, and how many.
+**Answered by the user (2026-11-29)**
+- **Q2 4K or 8K head albedo?** **4K.** About 21 MB of VRAM per unique face.
+- **Q3 Local or fal.ai?** **Local only.** No online backend in v1.
+- **Q5 File name?** **Renamed** to `01b-ai-skin-pipeline.md`; `02-networking.md` stays reserved for Phase 2.
+- **Q6 Where to archive 8K masters?** **No 8K at all.** Masters are 4K 16-bit PNG, kept git-ignored in `data/source/skin/` (~2–4 GB), with a backup on your side.
+- **Q7 UV projection tool?** **Our own rasteriser script.** Blender only if it's ever needed for debugging (needs approval then).
+- **Q8 Body bases?** **4 tone-neutral bases**, young/old × male/female.
+- **Q9 EXR?** **No.** 16-bit PNG is enough (EXR is a floating-point image format for very high dynamic range; we don't need that range), so no new library.
+- **Q10 Parallel work?** The user **removed the "one milestone at a time" rule** (`CLAUDE.md`, sub-plan 01 §5). S-stages run alongside M-milestones where dependencies allow.
 
-**Open for the user**
-- **Q2 Is 4K head albedo enough, or 8K for close-up photo mode?** Facts: 8K masters are kept anyway, so this can change later without regenerating. A 4K BC7 face is ~21 MB of VRAM and an 8K one ~85 MB (VRAM budget ≤ 7 GB on minimum spec). Suggestion: 4K runtime now, 8K as an optional photo-mode stream later.
-- **Q3 Local-only, or a small fal.ai budget for big batches?** Any fal.ai use sends prompts/images to an external service and needs your approval and a budget cap.
-- **Q5 File name:** the master plan reserves `02-networking.md` for Phase 2. Keep this file as `02-ai-skin-pipeline.md` (and renumber networking later), or rename this one (e.g. `01b-ai-skin-pipeline.md`)?
-- **Q6 Where do the 8K masters get archived?** About 40 faces × a few hundred MB of 16-bit PNG, plus candidates: likely 10–20 GB, git-ignored, and not bit-reproducible. An external drive or a private cloud bucket you choose?
-- **Q7 UV projection:** our own rasteriser script (deterministic, no Blender install) or Blender headless? Suggestion: our own script, with Blender optional for debugging.
-- **Q8 Body bases:** tone-neutral bases split by sex and age (suggested: 4, young/old × male/female) instead of the spec's 3 tone bases?
-- **Q9 EXR:** needed? 16-bit PNG covers albedo and height masters with no new library. EXR means adding a library (e.g. tinyexr) to the cooker, which needs your OK.
-- **Q10 Parallel work:** may S0/S0b run alongside M8 (an exception to "one milestone at a time", like the M2 exception already in STATUS.md), or should the pipeline wait until M8 is done?
-
----
+**Partly settled by the existing plans, rest still open**
+- **Q1 Should face presets also drive ear and neck shape?** Neck shape is a **body** slider (neck length, neck thickness in `body_sliders.json`), so face presets don't set it. **Still open:** whether presets fit the ears. The ears are only visible in the profile views, and their keys depend on M8's face catalogue.
+- **Q4 Androgynous / non-binary preset set in v1?** DNA `sex` is a continuous 0–1 blend, so androgynous faces work with no new code. **Still open:** whether v1's 40 faces include a dedicated set, and how many.
 
 ## Sources (from the original spec; not re-checked, verify each at download time)
 - FLUX.2 klein 4B (licence claim): https://vercel.com/ai-gateway/models/flux-2-klein-4b

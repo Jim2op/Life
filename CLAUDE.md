@@ -6,7 +6,7 @@ Read these before doing anything:
 3. `STATUS.md`: progress log. Create it at M0 if it's missing.
 
 ## How to work
-- Work on **one milestone at a time**, in order. Find the current one in STATUS.md.
+- Milestones may run in parallel where their dependencies allow (the user removed the one-at-a-time rule on 2026-11-29). STATUS.md shows what's in progress.
 - Don't start a milestone or phase until the user asks you to.
 - Break the milestone into tasks. Write tests first where practical. Commit after each task that builds and passes its tests.
 - A milestone is done only when every "Done when" item passes. Record the evidence (test counts, timings, screenshot paths) in STATUS.md.

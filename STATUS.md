@@ -15,7 +15,7 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M7b: Secondary motion (jiggle) | **In progress**: all numeric checks pass on every preset; golden run-cycle frames wait on the SDK |
 | M7c: Procedural reactions | **In progress**: all numeric checks pass; reactions render in the character demo; per-reaction golden comparison still to do |
 | M8–M13 | Not started (M11b = character dev tool, before M12) |
-| Sub-plan 02: AI skin pipeline (S0–S4) | **Written 2026-11-29, awaiting your approval. Not started.** `docs/plans/02-ai-skin-pipeline.md` (your spec, corrected to match the project; supports M8/M9/M12) |
+| Sub-plan 01b: AI skin pipeline (S0–S4) | **Written 2026-11-29; your answers applied (4K, local only, own projection script, 4 body bases, no EXR). Awaiting approval of the plan. Not started.** `docs/plans/01b-ai-skin-pipeline.md` (supports M8/M9/M12) |
 
 ## Needs you (blocked work, do these first when possible)
 
@@ -42,9 +42,10 @@ SDK work queued by later milestones (built CPU-side already; the GPU half waits 
 - [ ] **M7b**: golden frame sequence of a run cycle with jiggle; sandbox debug view of jiggle offsets (lines).
 - [x] **M7c**: frame sequence of the light/medium/heavy shove, fall, get-up, knee drop (`docs/screenshots/character_demo_sequence.png`, from `sandbox --scene character --demo-script`). Still to do: per-reaction goldens compared in ctest (the demo runs in ctest with validation, but isn't image-compared yet) and a debug view of the capture point and support area.
 
-### 0. Sub-plan 02 (AI skin pipeline): needs your approval
-- [ ] **Approve `docs/plans/02-ai-skin-pipeline.md`** (written 2026-11-29 from your "AI Skin Pipeline Spec", with the corrections listed at its top). Nothing in it has started; nothing has been downloaded, installed or called.
-- [ ] Answer its open questions (Q1–Q10: ears, 4K vs 8K, fal.ai budget, androgynous set, file name clash with `02-networking.md`, master archive location, projection tool, body bases, EXR, parallel work with M8).
+### 0. Sub-plan 01b (AI skin pipeline): needs your approval
+- [ ] **Approve `docs/plans/01b-ai-skin-pipeline.md`** (written 2026-11-29 from your "AI Skin Pipeline Spec", with the corrections listed at its top). Nothing in it has started; nothing has been downloaded, installed or called.
+- [x] Open questions answered 2026-11-29 (Q2 4K, Q3 local only, Q5 renamed to 01b, Q6 no 8K, Q7 own projection script, Q8 4 body bases, Q9 no EXR, Q10 rule removed).
+- [ ] Still open: Q1 (do presets fit the ears?) and Q4 (a dedicated androgynous set in v1, and how many?).
 - [ ] After approval, each download/install it needs (ComfyUI, model weights, Python packages, optional Blender / Blender MCP) still needs its own OK with name, source and size.
 
 ### 2. Downloads that need your approval (Claude may not download files without a yes)
@@ -72,8 +73,8 @@ The code is written for both, but **nothing has been built on Linux yet**: this 
 - [ ] Build `linux-server` (headless) and run its tests.
 - [ ] Add a CI job (GitHub Actions, Windows + Linux) so both stay green on every push.
 
-### 4. Rule exception in effect
-M2 can't finish without the SDK, so at the user's request (2026-11-28) work continues on the next milestones' SDK-free parts (M1 follow-up, M3 framework, M4) while M2 stays open. Each milestone is still only marked done when every done-when item is verified.
+### 4. Parallel milestones (rule removed 2026-11-29)
+The "one milestone at a time" rule was removed at the user's request on 2026-11-29 (it had already been relaxed on 2026-11-28 so SDK-free work could continue while M2 waited). Milestones may now overlap where dependencies allow. Each is still only marked done when every done-when item is verified, and none starts until the user asks.
 
 ## Environment
 
@@ -222,7 +223,7 @@ Started 2026-11-28. Everything that runs on the CPU is done (`kiln::anim`, headl
 
 ## M4: ECS and scene
 
-Done 2026-11-28 (built while M2/M3 wait on the user, see "Rule exception").
+Done 2026-11-28 (built while M2/M3 wait on the user, see "Parallel milestones").
 
 ### What was built (`kiln::scene`, headless-safe)
 - **Archetype ECS** (`world.h`): entities with generations, type-erased packed columns (any nothrow-movable component), O(1) column lookup and add/remove edges per archetype, `each<Ts...>` and job-parallel `each_parallel<Ts...>`, `Commands` for deferred structural changes, deterministic iteration order, up to 64 component types.

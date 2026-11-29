@@ -2,7 +2,7 @@
 
 > This is Phase 1 of the master plan (`docs/master-plan.md`). The master plan's game vision, optimisation budgets and canonical repo layout take priority over this file. The repo layout below is the Phase 1 subset of it (project root `C:\Games\Life`).
 
-**Audience:** Claude Code. You'll work through this plan one milestone at a time.
+**Audience:** Claude Code. You'll work through this plan milestone by milestone (several can be in progress at once where dependencies allow).
 **Goal:** Build, from scratch, a custom C++ game engine in the spirit of Rockstar's RAGE: data-driven, job-based, streaming-friendly, with its own renderer and its own physics. On top of it, build a realistic, game-style character creator (GTA Online-style flow, inZOI-style direct shaping, Character Creator-level realism). The creator is the engine's first "game". The larger open-world game comes later on the same engine.
 
 > **Scope note:** RAGE is thousands of person-years of work. "Like RAGE" here means its *architecture* (job system, asset streaming, data-driven entities, a physically based renderer, a ragdoll physics engine with active-ragdoll support). It does not mean its feature set. Every milestone below is designed to be buildable and verifiable by Claude Code alone. Ultra-realism ultimately also depends on **art data** (scans, textures). See §3.
@@ -178,7 +178,7 @@ Both systems ship with Tracy zones and perf scenarios (§6 budgets).
 
 ## 5. Milestones
 
-Every milestone has **Tasks** and **Done when**. A milestone counts as done only when every "done when" item passes and STATUS.md is updated. Milestones run in order. Within a milestone, write tests first where it's practical.
+Every milestone has **Tasks** and **Done when**. A milestone counts as done only when every "done when" item passes and STATUS.md is updated. Milestones may overlap where their dependencies allow (the one-at-a-time rule was removed 2026-11-29); each still needs the user to ask for it to start. Within a milestone, write tests first where it's practical.
 
 **Visual verification method (used throughout):** every app supports
 `--frames N --screenshot out.png --camera <preset> --dna <file>`. It renders N frames, writes a PNG and exits. Claude Code reads the PNG with the Read tool to inspect it. Golden-image tests compare against `tests/golden/*.png` with a perceptual tolerance.
