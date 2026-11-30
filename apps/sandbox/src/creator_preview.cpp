@@ -511,6 +511,13 @@ bool CreatorPreview::apply_outfit() {
   core::Array<const character::GarmentDef*> wear;
   female_ = dna_.sex >= 0.5f;
   character::worn_garments(garment_defs_, requested_.data(), static_cast<uint32_t>(requested_.size()), dna_.sex, wear);
+  if (!base_clothes_) {  // drop the modesty pieces unless they were asked for
+    core::Array<const character::GarmentDef*> kept;
+    for (const character::GarmentDef* d : wear)
+      if (d->modesty == character::Modesty::None || requested(d->id.view())) kept.push_back(d);
+    wear.clear();
+    for (const character::GarmentDef* d : kept) wear.push_back(d);
+  }
   vkDeviceWaitIdle(device_->device());
   for (uint32_t g = 0; g < worn_count_; ++g) {
     skinner_.destroy(worn_[g].skinned);
@@ -528,8 +535,10 @@ bool CreatorPreview::apply_outfit() {
     w.skin.resize(n);
     w.rest.resize(n);
     for (size_t k = 0; k < n; ++k) {
-      w.skin[k] = body_skin[w.mesh.source[k]];  // same joints and weights as the skin under it
-      const Vec2 uv = mesh_.uv(w.mesh.source[k]);
+      w.skin[k] = body_skin[w.mesh.skin_source(static_cast<uint32_t>(k))];  // same joints and weights as the skin under it
+      const Vec2 ua = mesh_.uv(w.mesh.source[k]), ub = mesh_.uv(w.mesh.source_b[k]), uc = mesh_.uv(w.mesh.source_c[k]);
+      const float u = w.mesh.bu[k], v = w.mesh.bv[k], w0 = 1.0f - u - v;
+      const Vec2 uv{ua.x * w0 + ub.x * u + uc.x * v, ua.y * w0 + ub.y * u + uc.y * v};
       w.rest[k] = {{0, 0, 0}, {0, 1, 0}, {uv.x, uv.y}};
     }
     render::SkinMeshDesc sd;

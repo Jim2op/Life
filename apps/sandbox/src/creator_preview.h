@@ -78,7 +78,10 @@ class CreatorPreview {
   // Dev panel access (sandbox GUI): the garment library and the current request.
   const core::Array<character::GarmentDef>& garment_library() const { return garment_defs_; }
   bool requested(std::string_view id) const;
-  void toggle_garment(std::string_view id);  // adds or removes it from the requested outfit
+  void toggle_garment(std::string_view id);
+  // Base (modesty) clothes on or off (user request 2026-11-30: a dev toggle; on by default).
+  void set_base_clothes(bool on) { base_clothes_ = on; apply_outfit(); }
+  bool base_clothes() const { return base_clothes_; }  // adds or removes it from the requested outfit
   // Colour-only DNA fields (skin tone, eyes, hair colour) are read every frame: edit them in place
   // without rebuilding the body.
   character::CharacterDNA& appearance() { return dna_; }
@@ -132,6 +135,7 @@ class CreatorPreview {
   core::Array<character::DnaId> requested_;  // the outfit as asked for (without modesty pieces)
   bool female_ = false;                      // modesty set currently applied
   bool outfit_applied_ = false;
+  bool base_clothes_ = true;
   bool apply_outfit();
   core::Array<math::Vec3> normals_;
   core::Array<math::Vec3> gpos_, gnrm_;

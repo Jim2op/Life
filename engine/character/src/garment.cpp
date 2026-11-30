@@ -7,13 +7,14 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
 
 namespace kiln::character {
 
 using math::Vec3;
 
 GarmentBody::GarmentBody(core::Allocator& a)
-    : tris_(a), weld_(a), owner_(a), owner_weight_(a), bone_of_(a), t_(a), height_(a), joint_y_(a) {}
+    : tris_(a), weld_(a), owner_(a), owner_weight_(a), bone_of_(a), t_(a), height_(a), joint_y_(a), bone_len_(a), pos_(a), nrm_(a) {}
 
 int32_t GarmentBody::joint(std::string_view name) const { return rig_ ? rig_->find_joint(core::StringId(name).value()) : -1; }
 
@@ -65,6 +66,18 @@ bool GarmentBody::init(const asset::MeshView& mesh, const asset::RigView& rig) {
       weld_[v] = same ? weld_[order[i - 1]] : v;
     }
   }
+  bone_len_.resize(nj);
+  for (uint32_t j = 0; j < nj; ++j) {
+    bone_len_[j] = 0.0f;
+    if (child[j] >= 0) {
+      const asset::RigJoint& c = joints[static_cast<uint32_t>(child[j])];
+      bone_len_[j] = math::length(Vec3{c.base[0] - joints[j].base[0], c.base[1] - joints[j].base[1], c.base[2] - joints[j].base[2]});
+    }
+  }
+  pos_.resize(nv);
+  nrm_.resize(nv);
+  for (uint32_t v = 0; v < nv; ++v) pos_[v] = mesh.position(v);
+  smooth_normals(pos_.data(), nv, tris_.data(), static_cast<uint32_t>(tris_.size() / 3), weld_.data(), nrm_.data());
   owner_.resize(nv);
   owner_weight_.resize(nv);
   t_.resize(nv);
@@ -98,6 +111,83 @@ bool GarmentBody::covers(const GarmentRule& r, uint32_t v) const {
   if (owner_weight_[v] < r.min_weight) return false;
   const float x = r.use_height ? height_[v] - joint_y_[r.ref] : t_[v];
   return x >= r.lo && x <= r.hi;
+}
+
+namespace {
+
+constexpr float kFar = 0.05f;  // "clearly outside" for discontinuous rules (owner bone mismatch)
+
+// Signed distance to a polygon (positive inside), even-odd inside test.
+float polygon_distance(const math::Vec2* p, uint32_t n, math::Vec2 q) {
+  bool inside = false;
+  float best = 1e9f;
+  for (uint32_t i = 0, j = n - 1; i < n; j = i++) {
+    const math::Vec2 a = p[j], b = p[i];
+    if (((b.y > q.y) != (a.y > q.y)) && (q.x < (a.x - b.x) * (q.y - b.y) / (a.y - b.y) + b.x)) inside = !inside;
+    const math::Vec2 e{b.x - a.x, b.y - a.y}, w{q.x - a.x, q.y - a.y};
+    const float l2 = e.x * e.x + e.y * e.y;
+    const float t = l2 > 0.0f ? std::min(1.0f, std::max(0.0f, (w.x * e.x + w.y * e.y) / l2)) : 0.0f;
+    const float dx = w.x - e.x * t, dy = w.y - e.y * t;
+    best = std::min(best, std::sqrt(dx * dx + dy * dy));
+  }
+  return inside ? best : -best;
+}
+
+}  // namespace
+
+float GarmentBody::field_at(const GarmentDef& def, const GarmentRule& r, const Vec3& p, const Vec3& n) const {
+  switch (r.kind) {
+    case GarmentRule::Kind::Bone:
+      return -kFar;  // per vertex only (field())
+    case GarmentRule::Kind::Band:
+      return std::min(std::min(p.y - r.lo, r.hi - p.y), r.x_max - std::fabs(p.x));
+    case GarmentRule::Kind::Region: {
+      // Facing term: fades the region out where the surface turns away from the view (a clean cut
+      // along the body's silhouette instead of a jagged one).
+      const float facing = (n.z * r.view - 0.15f) * 0.1f;
+      return std::min(polygon_distance(def.poly.data() + r.first, r.count, {p.x, p.y}), facing);
+    }
+    case GarmentRule::Kind::Strip: {
+      float best = 1e9f;
+      for (uint32_t i = 0; i < r.count; ++i) best = std::min(best, math::length_sq(def.samples[r.first + i] - p));
+      return r.width * 0.5f - std::sqrt(best);
+    }
+  }
+  return -kFar;
+}
+
+float GarmentBody::field(const GarmentDef& def, const GarmentRule& r, uint32_t v) const {
+  if (r.kind != GarmentRule::Kind::Bone) return field_at(def, r, pos_[v], nrm_[v]);
+  const uint32_t o = owner_[v];
+  if ((o != r.joint && bone_of_[o] != r.joint) || owner_weight_[v] < r.min_weight) return -kFar;
+  if (r.use_height) {
+    const float h = height_[v] - joint_y_[r.ref];
+    return std::min(h - r.lo, r.hi - h);
+  }
+  const float len = std::max(bone_len_[bone_of_[o]], 0.05f);
+  return std::min(t_[v] - r.lo, r.hi - t_[v]) * len;
+}
+
+Vec3 GarmentBody::surface_point(float x, float y, float face) const {
+  // The vertex facing that way nearest to (x, y) in the view plane, moved onto (x, y).
+  float best = 1e9f;
+  uint32_t at = 0;
+  for (uint32_t v = 0; v < static_cast<uint32_t>(pos_.size()); ++v) {
+    if (nrm_[v].z * face < 0.2f) continue;
+    const float d = (pos_[v].x - x) * (pos_[v].x - x) + (pos_[v].y - y) * (pos_[v].y - y);
+    if (d < best) best = d, at = v;
+  }
+  return project_to_surface({x, y, pos_[at].z});
+}
+
+Vec3 GarmentBody::project_to_surface(const Vec3& p) const {
+  float best = 1e9f;
+  uint32_t at = 0;
+  for (uint32_t v = 0; v < static_cast<uint32_t>(pos_.size()); ++v) {
+    const float d = math::length_sq(pos_[v] - p);
+    if (d < best) best = d, at = v;
+  }
+  return p - nrm_[at] * math::dot(p - pos_[at], nrm_[at]);
 }
 
 namespace {
@@ -186,6 +276,68 @@ bool load_garments(const char* json, size_t size, const GarmentBody& body, core:
     yyjson_val* r;
     yyjson_arr_foreach(yyjson_obj_get(g, "cover"), ri, rn, r) {
       GarmentRule rule;
+      const bool mirror = yyjson_get_bool(yyjson_obj_get(r, "mirror"));
+      if (yyjson_val* band = yyjson_obj_get(r, "band")) {
+        rule.kind = GarmentRule::Kind::Band;
+        rule.lo = num(band, "y_from", -1e9f);
+        rule.hi = num(band, "y_to", 1e9f);
+        rule.x_max = num(band, "x_max", 1e9f);
+        d.rules.push_back(rule);
+        continue;
+      }
+      if (yyjson_val* reg = yyjson_obj_get(r, "region")) {
+        rule.kind = GarmentRule::Kind::Region;
+        const char* view = yyjson_get_str(yyjson_obj_get(reg, "view"));
+        rule.view = view && std::strcmp(view, "back") == 0 ? -1.0f : 1.0f;
+        for (int side = 0; side < (mirror ? 2 : 1); ++side) {
+          rule.first = static_cast<uint32_t>(d.poly.size());
+          size_t pi, pn;
+          yyjson_val* pt;
+          yyjson_arr_foreach(yyjson_obj_get(reg, "poly"), pi, pn, pt) {
+            const float x = static_cast<float>(yyjson_get_num(yyjson_arr_get(pt, 0)));
+            d.poly.push_back({side ? -x : x, static_cast<float>(yyjson_get_num(yyjson_arr_get(pt, 1)))});
+          }
+          rule.count = static_cast<uint32_t>(d.poly.size()) - rule.first;
+          if (rule.count < 3) {
+            why = "garment: a region needs a polygon of 3 or more points";
+            break;
+          }
+          d.rules.push_back(rule);
+        }
+        if (why) break;
+        continue;
+      }
+      if (yyjson_val* strip = yyjson_obj_get(r, "strip")) {
+        rule.kind = GarmentRule::Kind::Strip;
+        rule.width = num(strip, "width", 0.01f);
+        for (int side = 0; side < (mirror ? 2 : 1); ++side) {
+          // Snap the points to the body, then sample the polyline every 3 mm on the surface.
+          core::Array<Vec3> anchors;
+          size_t pi, pn;
+          yyjson_val* pt;
+          yyjson_arr_foreach(yyjson_obj_get(strip, "points"), pi, pn, pt) {
+            const char* face = yyjson_get_str(yyjson_obj_get(pt, "face"));
+            const float x = num(pt, "x", 0.0f);
+            anchors.push_back(body.surface_point(side ? -x : x, num(pt, "y", 0.0f), face && std::strcmp(face, "back") == 0 ? -1.0f : 1.0f));
+          }
+          if (anchors.size() < 2) {
+            why = "garment: a strip needs 2 or more points";
+            break;
+          }
+          rule.first = static_cast<uint32_t>(d.samples.size());
+          for (size_t k = 0; k + 1 < anchors.size(); ++k) {
+            const float len = math::length(anchors[k + 1] - anchors[k]);
+            const uint32_t steps = std::max(1u, static_cast<uint32_t>(len / 0.003f));
+            for (uint32_t s = 0; s < steps; ++s)
+              d.samples.push_back(body.project_to_surface(anchors[k] + (anchors[k + 1] - anchors[k]) * (static_cast<float>(s) / steps)));
+          }
+          d.samples.push_back(anchors.back());
+          rule.count = static_cast<uint32_t>(d.samples.size()) - rule.first;
+          d.rules.push_back(rule);
+        }
+        if (why) break;
+        continue;
+      }
       const char* jn = yyjson_get_str(yyjson_obj_get(r, "joint"));
       const int32_t j = jn ? body.joint(jn) : -1;
       if (j < 0) {
@@ -250,67 +402,190 @@ bool build_garment(const GarmentDef& def, const GarmentBody& body, GarmentMesh& 
   const uint32_t nv = body.vertex_count(), nt = body.triangle_count();
   const uint32_t* tris = body.triangles();
   out.source.clear();
+  out.source_b.clear();
+  out.source_c.clear();
+  out.bu.clear();
+  out.bv.clear();
   out.lift.clear();
   out.indices.clear();
   out.body_triangles.clear();
+  out.shell_body.clear();
   out.offset = def.thickness + kLayerGap * static_cast<float>(def.layer);
   out.ease = def.ease;
   out.drape = def.drape;
   out.canon.clear();
-  out.canon_source.clear();
+  out.canon_anchor.clear();
   out.adj_offset.clear();
   out.adj.clear();
-  core::Array<uint8_t> covered;
-  covered.resize(nv);
+  // 1. Fields at the body vertices (welded, so both sides of a UV seam agree): all rules, and the
+  //    bone rules alone (those are per vertex: inside triangles they're interpolated).
+  bool shapes = false;
+  for (const GarmentRule& r : def.rules) shapes = shapes || r.kind != GarmentRule::Kind::Bone;
+  core::Array<float> fv, fb;
+  fv.resize(nv);
+  fb.resize(nv);
   for (uint32_t v = 0; v < nv; ++v) {
-    covered[v] = 0;
-    for (const GarmentRule& r : def.rules)
-      if (body.covers(r, v)) {
-        covered[v] = 1;
-        break;
+    const uint32_t w = body.weld(v);
+    if (w != v) {  // the weld target is the lowest index: already computed
+      fv[v] = fv[w];
+      fb[v] = fb[w];
+      continue;
+    }
+    float all = -1e9f, bones = -1e9f;
+    for (const GarmentRule& r : def.rules) {
+      const float x = body.field(def, r, v);
+      all = std::max(all, x);
+      if (r.kind == GarmentRule::Kind::Bone) bones = std::max(bones, x);
+    }
+    fv[v] = all;
+    fb[v] = bones;
+  }
+  // 2. Grid points. A body triangle near the garment's edge is split into kSub x kSub small
+  //    triangles; grid point (i, j) has barycentric (u, v) = (i, j) / n on (a, b, c). Keys: corners
+  //    by vertex, edge points by (edge, step), interior points by (triangle, i, j); render keys use
+  //    the real vertices (UV seams keep their copies), canonical keys the welded ones.
+  constexpr uint32_t kSub = 4;
+  struct Key {
+    uint64_t hi, lo;
+    bool operator<(const Key& o) const { return hi != o.hi ? hi < o.hi : lo < o.lo; }
+  };
+  auto grid_key = [&](uint32_t t, uint32_t va, uint32_t vb, uint32_t vc, uint32_t n, uint32_t i, uint32_t j, bool weld) {
+    const uint32_t wa = n - i - j;
+    auto id = [&](uint32_t v) { return weld ? body.weld(v) : v; };
+    if ((wa == n) || (i == n) || (j == n)) return Key{0, id(wa == n ? va : i == n ? vb : vc)};
+    uint32_t p, q, wq;  // edge p-q, weight of q (in units of 1/n), p < q
+    if (j == 0) p = id(va), q = id(vb), wq = i;
+    else if (i == 0) p = id(va), q = id(vc), wq = j;
+    else if (wa == 0) p = id(vb), q = id(vc), wq = j;
+    else return Key{(uint64_t{2} << 60) | (uint64_t{n} << 48) | (uint64_t{i} << 24) | j, t};
+    if (p > q) std::swap(p, q), wq = n - wq;
+    // Normalise the step to kSub units so a subdivided and an unsubdivided neighbour agree on corners.
+    return Key{(uint64_t{1} << 60) | (uint64_t{wq * (kSub / n)} << 48), (uint64_t{p} << 32) | q};
+  };
+  std::map<Key, float> field_of;  // by canonical key: one value per surface point
+  auto add_vertex = [&](uint32_t a, uint32_t b, uint32_t c, float u, float v, float lift) {
+    out.source.push_back(a);
+    out.source_b.push_back(b);
+    out.source_c.push_back(c);
+    out.bu.push_back(u);
+    out.bv.push_back(v);
+    out.lift.push_back(lift);
+    return static_cast<uint32_t>(out.source.size() - 1);
+  };
+  // Shell vertices are keyed by a pair of grid keys: (p, p) for a grid point, (p, q) sorted for the
+  // cut on the small edge p-q. Render and canonical keys are kept apart (see above).
+  using PairKey = std::pair<Key, Key>;
+  std::map<PairKey, uint32_t> render_of2, canon_of2;
+  auto shell_vertex = [&](const PairKey& rk, const PairKey& ck, uint32_t a, uint32_t b, uint32_t c, float u, float v) {
+    const auto it = render_of2.find(rk);
+    if (it != render_of2.end()) return it->second;
+    const uint32_t id = add_vertex(a, b, c, u, v, out.offset);
+    render_of2.emplace(rk, id);
+    const auto cit = canon_of2.find(ck);
+    if (cit == canon_of2.end()) {
+      canon_of2.emplace(ck, static_cast<uint32_t>(out.canon_anchor.size()));
+      out.canon.push_back(static_cast<uint32_t>(out.canon_anchor.size()));
+      out.canon_anchor.push_back(id);
+    } else {
+      out.canon.push_back(cit->second);
+    }
+    return id;
+  };
+  struct GridPoint {
+    Key rk, ck;
+    float u, v, f;
+  };
+  GridPoint g[(kSub + 1) * (kSub + 2) / 2];
+  for (uint32_t t = 0; t < nt; ++t) {
+    const uint32_t va = tris[t * 3], vb = tris[t * 3 + 1], vc = tris[t * 3 + 2];
+    const float fa = fv[va], fbv = fv[vb], fc = fv[vc];
+    const Vec3 pa = body.base_position(va), pb = body.base_position(vb), pc = body.base_position(vc);
+    const float edge = std::max(std::max(math::length(pb - pa), math::length(pc - pb)), math::length(pa - pc));
+    const float lo = std::min(std::min(fa, fbv), fc), hi = std::max(std::max(fa, fbv), fc);
+    if (hi <= 0.0f && (!shapes || hi < -edge)) continue;  // clearly outside
+    const uint32_t n = shapes && lo < edge ? kSub : 1;     // near an edge of a shape: refine
+    uint32_t k = 0;
+    bool all_in = true;
+    for (uint32_t j = 0; j <= n; ++j)
+      for (uint32_t i = 0; i + j <= n; ++i, ++k) {
+        GridPoint& gp = g[k];
+        gp.u = static_cast<float>(i) / n;
+        gp.v = static_cast<float>(j) / n;
+        gp.rk = grid_key(t, va, vb, vc, n, i, j, false);
+        gp.ck = grid_key(t, va, vb, vc, n, i, j, true);
+        const auto it = field_of.find(gp.ck);
+        if (it != field_of.end()) {
+          gp.f = it->second;
+        } else if (n == 1) {
+          gp.f = fv[i == 1 ? vb : j == 1 ? vc : va];
+          field_of.emplace(gp.ck, gp.f);
+        } else {
+          const float w0 = 1.0f - gp.u - gp.v;
+          const Vec3 p = pa * w0 + pb * gp.u + pc * gp.v;
+          const Vec3 nrm = math::normalize_or(body.base_normal(va) * w0 + body.base_normal(vb) * gp.u + body.base_normal(vc) * gp.v,
+                                              body.base_normal(va));
+          float f = fb[va] * w0 + fb[vb] * gp.u + fb[vc] * gp.v;
+          for (const GarmentRule& r : def.rules)
+            if (r.kind != GarmentRule::Kind::Bone) f = std::max(f, body.field_at(def, r, p, nrm));
+          gp.f = f;
+          field_of.emplace(gp.ck, f);
+        }
+        all_in = all_in && gp.f > 0.0f;
+      }
+    if (all_in) out.body_triangles.push_back(t);
+    auto at = [&](uint32_t i, uint32_t j) -> const GridPoint& {  // row j starts after rows 0..j-1
+      return g[j * (n + 1) - (j * (j - 1)) / 2 + i];
+    };
+    auto vertex_of = [&](const GridPoint& p) { return shell_vertex({p.rk, p.rk}, {p.ck, p.ck}, va, vb, vc, p.u, p.v); };
+    auto cut_of = [&](const GridPoint& p, const GridPoint& q) {  // p inside, q outside
+      const PairKey rk = q.rk < p.rk ? PairKey{q.rk, p.rk} : PairKey{p.rk, q.rk};
+      const PairKey ck = q.ck < p.ck ? PairKey{q.ck, p.ck} : PairKey{p.ck, q.ck};
+      const float s = p.f / (p.f - q.f);
+      return shell_vertex(rk, ck, va, vb, vc, p.u + (q.u - p.u) * s, p.v + (q.v - p.v) * s);
+    };
+    auto emit = [&](const GridPoint& p0, const GridPoint& p1, const GridPoint& p2) {
+      const GridPoint* v[3] = {&p0, &p1, &p2};
+      uint32_t poly[4];
+      int m = 0;
+      for (int e = 0; e < 3; ++e) {
+        const GridPoint& p = *v[e];
+        const GridPoint& q = *v[(e + 1) % 3];
+        const bool pin = p.f > 0.0f, qin = q.f > 0.0f;
+        if (pin) poly[m++] = vertex_of(p);
+        if (pin != qin) poly[m++] = pin ? cut_of(p, q) : cut_of(q, p);
+      }
+      for (int e = 1; e + 1 < m; ++e) {
+        out.indices.push_back(poly[0]);
+        out.indices.push_back(poly[e]);
+        out.indices.push_back(poly[e + 1]);
+        out.shell_body.push_back(t);
+      }
+    };
+    for (uint32_t j = 0; j < n; ++j)
+      for (uint32_t i = 0; i + j < n; ++i) {
+        emit(at(i, j), at(i + 1, j), at(i, j + 1));
+        if (i + j + 1 < n) emit(at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
       }
   }
-  // Shell: every body triangle with all three corners covered; one shell vertex per body vertex.
-  core::Array<int32_t> shell;
-  shell.resize(nv);
-  for (int32_t& s : shell) s = -1;
-  auto shell_vertex = [&](uint32_t v) {
-    if (shell[v] < 0) {
-      shell[v] = static_cast<int32_t>(out.source.size());
-      out.source.push_back(v);
-      out.lift.push_back(out.offset);
-    }
-    return static_cast<uint32_t>(shell[v]);
-  };
-  for (uint32_t t = 0; t < nt; ++t) {
-    const uint32_t a = tris[t * 3], b = tris[t * 3 + 1], c = tris[t * 3 + 2];
-    if (!covered[a] || !covered[b] || !covered[c]) continue;
-    out.body_triangles.push_back(t);
-    out.indices.push_back(shell_vertex(a));
-    out.indices.push_back(shell_vertex(b));
-    out.indices.push_back(shell_vertex(c));
-  }
   if (out.indices.empty()) return false;
-  // Hem: every shell edge used by only one shell triangle is an open edge. A strip from the shell
-  // edge down to just above the skin closes it (the fabric's visible thickness at cuffs and hems).
-  // Edges as (min, max) pairs of shell vertices, counted with their triangle's winding.
+  out.shell_triangles = static_cast<uint32_t>(out.indices.size() / 3);
+  const size_t shell_count = out.source.size();
+  // 4. Hem: every shell edge used by only one shell triangle is open (keyed by canonical vertices,
+  //    so a UV seam isn't). A strip from the edge down to just above the skin closes it.
   struct Edge {
     uint32_t a, b;  // as wound in the triangle
     uint64_t key;
   };
   core::Array<Edge> edges;
-  const size_t shell_tris = out.indices.size() / 3;
-  for (size_t t = 0; t < shell_tris; ++t)
+  for (size_t t = 0; t < out.shell_triangles; ++t)
     for (int k = 0; k < 3; ++k) {
       const uint32_t a = out.indices[t * 3 + static_cast<size_t>(k)], b = out.indices[t * 3 + static_cast<size_t>((k + 1) % 3)];
-      // Keyed by welded body vertices: across a UV seam the two sides use different (copied) vertices
-      // but the same positions, and that edge isn't open.
-      const uint32_t wa = body.weld(out.source[a]), wb = body.weld(out.source[b]);
-      edges.push_back({a, b, (uint64_t{std::min(wa, wb)} << 32) | std::max(wa, wb)});
+      const uint32_t ca = out.canon[a], cb = out.canon[b];
+      edges.push_back({a, b, (uint64_t{std::min(ca, cb)} << 32) | std::max(ca, cb)});
     }
   std::sort(edges.begin(), edges.end(), [](const Edge& x, const Edge& y) { return x.key < y.key; });
   core::Array<int32_t> inner;  // shell vertex -> hem inner vertex
-  inner.resize(out.source.size());
+  inner.resize(shell_count);
   for (int32_t& i : inner) i = -1;
   constexpr float kHemLift = 0.0005f;  // inner edge just above the skin
   for (size_t i = 0; i < edges.size();) {
@@ -319,16 +594,12 @@ bool build_garment(const GarmentDef& def, const GarmentBody& body, GarmentMesh& 
     if (j - i == 1) {
       const Edge& e = edges[i];
       auto inner_vertex = [&](uint32_t s) {
-        if (inner[s] < 0) {
-          inner[s] = static_cast<int32_t>(out.source.size());
-          out.source.push_back(out.source[s]);
-          out.lift.push_back(kHemLift);
-        }
+        if (inner[s] < 0)
+          inner[s] = static_cast<int32_t>(add_vertex(out.source[s], out.source_b[s], out.source_c[s], out.bu[s], out.bv[s], kHemLift));
         return static_cast<uint32_t>(inner[s]);
       };
       const uint32_t ia = inner_vertex(e.a), ib = inner_vertex(e.b);
-      // The triangle wound a->b faces out; the strip continues the surface over the edge: b, a, ia
-      // and b, ia, ib keep the outward winding on the edge's outside.
+      // The triangle wound a->b faces out; the strip continues the surface over the edge.
       out.indices.push_back(e.b);
       out.indices.push_back(e.a);
       out.indices.push_back(ia);
@@ -338,27 +609,12 @@ bool build_garment(const GarmentDef& def, const GarmentBody& body, GarmentMesh& 
     }
     i = j;
   }
-  // Fit topology: weld shell vertices by their welded body vertex, then neighbours from the shell
-  // triangles (unique, sorted: deterministic).
+  out.canon.resize(out.source.size());
+  for (size_t i = shell_count; i < out.source.size(); ++i) out.canon[i] = GarmentMesh::kHem;
+  // 5. Fit topology: neighbours from the shell triangles (unique, sorted: deterministic).
   {
-    core::Array<int32_t> canon_of_body;  // welded body vertex -> canonical id
-    canon_of_body.resize(nv);
-    for (int32_t& c : canon_of_body) c = -1;
-    out.canon.resize(out.source.size());
-    for (size_t i = 0; i < out.source.size(); ++i) {
-      if (out.lift[i] < out.offset * 0.5f) {  // hem inner vertex
-        out.canon[i] = GarmentMesh::kHem;
-        continue;
-      }
-      const uint32_t w = body.weld(out.source[i]);
-      if (canon_of_body[w] < 0) {
-        canon_of_body[w] = static_cast<int32_t>(out.canon_source.size());
-        out.canon_source.push_back(out.source[i]);
-      }
-      out.canon[i] = static_cast<uint32_t>(canon_of_body[w]);
-    }
     core::Array<uint64_t> pairs;
-    for (size_t t = 0; t < shell_tris; ++t)
+    for (size_t t = 0; t < out.shell_triangles; ++t)
       for (int k = 0; k < 3; ++k) {
         const uint32_t a = out.canon[out.indices[t * 3 + static_cast<size_t>(k)]];
         const uint32_t b = out.canon[out.indices[t * 3 + static_cast<size_t>((k + 1) % 3)]];
@@ -366,7 +622,7 @@ bool build_garment(const GarmentDef& def, const GarmentBody& body, GarmentMesh& 
         pairs.push_back((uint64_t{b} << 32) | a);
       }
     std::sort(pairs.begin(), pairs.end());
-    const uint32_t nc = static_cast<uint32_t>(out.canon_source.size());
+    const uint32_t nc = static_cast<uint32_t>(out.canon_anchor.size());
     out.adj_offset.resize(nc + 1);
     uint32_t c = 0;
     out.adj_offset[0] = 0;
@@ -383,14 +639,22 @@ bool build_garment(const GarmentDef& def, const GarmentBody& body, GarmentMesh& 
 
 void fit_garment(const GarmentMesh& g, const Vec3* bp, const Vec3* bn, Vec3* op, Vec3* on) {
   ZoneScopedN("fit_garment");
-  const uint32_t nc = static_cast<uint32_t>(g.canon_source.size());
-  core::Array<Vec3> cp, tmp, cn;
+  const uint32_t nc = static_cast<uint32_t>(g.canon_anchor.size());
+  core::Array<Vec3> cp, tmp, cn, ap, an;
   cp.resize(nc);
   tmp.resize(nc);
   cn.resize(nc);
+  ap.resize(nc);
+  an.resize(nc);
+  // Anchors on the shaped body (cut vertices sit between two body vertices).
+  for (uint32_t c = 0; c < nc; ++c) {
+    const uint32_t i = g.canon_anchor[c];
+    ap[c] = g.anchor(i, bp);
+    an[c] = math::normalize_or(g.anchor(i, bn), bn[g.source[i]]);
+  }
   // 1. Lift every canonical vertex to thickness + layer gap + ease.
   const float lift = g.offset + g.ease;
-  for (uint32_t c = 0; c < nc; ++c) cp[c] = bp[g.canon_source[c]] + bn[g.canon_source[c]] * lift;
+  for (uint32_t c = 0; c < nc; ++c) cp[c] = ap[c] + an[c] * lift;
   // 2. Drape: Taubin smoothing (a shrink step and an inflate step per pass, so the garment keeps its
   //    size) lets the fabric span hollows. 3. Keep it off the skin: never closer than the minimum
   //    offset, never further than a few times its ease (so open edges don't balloon).
@@ -411,10 +675,9 @@ void fit_garment(const GarmentMesh& g, const Vec3* bp, const Vec3* bn, Vec3* op,
   };
   auto constrain = [&]() {
     for (uint32_t c = 0; c < nc; ++c) {
-      const Vec3 s = bp[g.canon_source[c]], n = bn[g.canon_source[c]];
-      const float d = math::dot(cp[c] - s, n);
-      if (d < g.offset) cp[c] += n * (g.offset - d);
-      else if (d > max_lift) cp[c] -= n * (d - max_lift);
+      const float d = math::dot(cp[c] - ap[c], an[c]);
+      if (d < g.offset) cp[c] += an[c] * (g.offset - d);
+      else if (d > max_lift) cp[c] -= an[c] * (d - max_lift);
     }
   };
   for (uint32_t it = 0; it < g.drape; ++it) {
@@ -425,23 +688,22 @@ void fit_garment(const GarmentMesh& g, const Vec3* bp, const Vec3* bn, Vec3* op,
   constrain();
   // 4. Normals of the draped surface (area-weighted over the shell triangles, on canonical ids).
   for (Vec3& n : cn) n = Vec3{0, 0, 0};
-  for (size_t t = 0; t + 2 < g.indices.size(); t += 3) {
-    const uint32_t a = g.canon[g.indices[t]], b = g.canon[g.indices[t + 1]], c = g.canon[g.indices[t + 2]];
-    if (a == GarmentMesh::kHem || b == GarmentMesh::kHem || c == GarmentMesh::kHem) continue;  // hem strips
+  for (size_t t = 0; t < g.shell_triangles; ++t) {
+    const uint32_t a = g.canon[g.indices[t * 3]], b = g.canon[g.indices[t * 3 + 1]], c = g.canon[g.indices[t * 3 + 2]];
     const Vec3 fn = math::cross(cp[b] - cp[a], cp[c] - cp[a]);
     cn[a] += fn;
     cn[b] += fn;
     cn[c] += fn;
   }
-  for (uint32_t c = 0; c < nc; ++c) cn[c] = math::normalize_or(cn[c], bn[g.canon_source[c]]);
+  for (uint32_t c = 0; c < nc; ++c) cn[c] = math::normalize_or(cn[c], an[c]);
   // 5. Write out: shell vertices take their canonical position; a hem's inner edge sits on the skin,
   //    so the open edge shows the fabric's real distance from the body.
   for (size_t i = 0; i < g.source.size(); ++i) {
     const uint32_t c = g.canon[i];
     if (c == GarmentMesh::kHem) {
-      const uint32_t v = g.source[i];
-      op[i] = bp[v] + bn[v] * g.lift[i];
-      on[i] = bn[v];
+      const Vec3 n = math::normalize_or(g.anchor(static_cast<uint32_t>(i), bn), bn[g.source[i]]);
+      op[i] = g.anchor(static_cast<uint32_t>(i), bp) + n * g.lift[i];
+      on[i] = n;
     } else {
       op[i] = cp[c];
       on[i] = cn[c];
@@ -469,9 +731,9 @@ void visible_triangles(const GarmentBody& body, const GarmentMesh* const* garmen
     core::Array<uint8_t>& vis = garment_visible[g];
     vis.resize(m.indices.size() / 3);
     for (uint8_t& v : vis) v = 1;
-    // Shell triangles come first, one per body triangle, in body_triangles order.
-    for (size_t k = 0; k < m.body_triangles.size(); ++k)
-      if (top[m.body_triangles[k]] > defs[g]->layer) vis[k] = 0;
+    // A shell triangle is hidden when a higher layer fully covers the body triangle under it.
+    for (size_t k = 0; k < m.shell_body.size(); ++k)
+      if (top[m.shell_body[k]] > defs[g]->layer) vis[k] = 0;
   }
 }
 

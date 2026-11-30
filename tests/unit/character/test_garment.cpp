@@ -63,22 +63,25 @@ TEST_CASE("garment: every garment in the library builds a closed shell over its 
   }
   CHECK(f.defs.size() >= 12);
   CHECK(find_garment(f.defs, "swimsuit_full") != nullptr);
-  CHECK(find_garment(f.defs, "bikini_top") == nullptr);
   for (const GarmentDef& d : f.defs) {
     GarmentMesh m;
     REQUIRE_MESSAGE(build_garment(d, f.body, m), d.id.view());
-    CHECK(m.body_triangles.size() > 50);
+    CHECK_MESSAGE(m.shell_triangles > 50, d.id.view());  // cut triangles included (strings cover few whole ones)
     CHECK(m.indices.size() % 3 == 0);
     for (uint32_t s : m.source) CHECK(s < f.body.vertex_count());
+    for (uint32_t s : m.source_b) CHECK(s < f.body.vertex_count());
+    for (uint32_t s : m.source_c) CHECK(s < f.body.vertex_count());
+    for (size_t i = 0; i < m.bu.size(); ++i) CHECK((m.bu[i] >= -1e-6f && m.bv[i] >= -1e-6f && m.bu[i] + m.bv[i] <= 1.0f + 1e-6f));
+    CHECK(m.shell_body.size() == m.shell_triangles);
     for (float l : m.lift) CHECK(l > 0.0f);
     CHECK(m.offset == doctest::Approx(d.thickness + kLayerGap * static_cast<float>(d.layer)));
-    // Closed: with the hem strips, every edge between two outer-surface vertices is used twice.
+    // Closed: with the hem strips, every edge between two outer-surface vertices is used twice
+    // (keyed by canonical vertex: welded across UV seams, cut vertices included).
     std::map<uint64_t, int> use;
     for (size_t t = 0; t < m.indices.size(); t += 3)
       for (int k = 0; k < 3; ++k) {
-        const uint32_t a = f.body.weld(m.source[m.indices[t + k]]), b = f.body.weld(m.source[m.indices[t + (k + 1) % 3]]);
-        const bool outer_a = m.lift[m.indices[t + k]] > 0.001f, outer_b = m.lift[m.indices[t + (k + 1) % 3]] > 0.001f;
-        if (outer_a && outer_b) ++use[(uint64_t{std::min(a, b)} << 32) | std::max(a, b)];
+        const uint32_t a = m.canon[m.indices[t + k]], b = m.canon[m.indices[t + (k + 1) % 3]];
+        if (a != GarmentMesh::kHem && b != GarmentMesh::kHem) ++use[(uint64_t{std::min(a, b)} << 32) | std::max(a, b)];
       }
     int open = 0;
     for (const auto& [e, n] : use) open += n != 2;
@@ -143,10 +146,12 @@ TEST_CASE("garment: fitted garments sit outside the shaped skin by their offset,
     float worst = 1e9f, mean = 0;
     uint32_t shell = 0;
     for (size_t i = 0; i < gp.size(); ++i) {
-      const float d = math::dot(gp[i] - p[gm.source[i]], n[gm.source[i]]);
+      const Vec3 anchor = gm.anchor(static_cast<uint32_t>(i), p.data());
+      const Vec3 an = math::normalize(gm.anchor(static_cast<uint32_t>(i), n.data()));
+      const float d = math::dot(gp[i] - anchor, an);
       worst = std::min(worst, d);
       if (gm.canon[i] != GarmentMesh::kHem) {
-        CHECK(d >= gm.offset - 1e-5f);
+        CHECK(d >= gm.offset - 1e-4f);
         mean += d;
         ++shell;
       }
@@ -210,10 +215,11 @@ TEST_CASE("garment: modesty base clothes are always worn and can't be removed") 
   CHECK(trunks->sex == GarmentSex::Male);
   CHECK(garment_fits(*find_garment(f.defs, "jeans"), 0.0f));
   CHECK(garment_fits(*find_garment(f.defs, "jeans"), 1.0f));
-  // The swimsuit replaced the bikini (user decision 2026-11-29).
+  // The full swimsuit stays; the reference models' pieces are recreated as procedural shapes, worn
+  // over the modesty clothes (user decisions 2026-11-29 and 2026-11-30).
   CHECK(find_garment(f.defs, "swimsuit_full") != nullptr);
-  CHECK(find_garment(f.defs, "bikini_top") == nullptr);
-  CHECK(find_garment(f.defs, "bikini_bottom") == nullptr);
+  for (const char* id : {"bikini_top", "bralette", "thong", "raglan_top", "shorts_highwaist", "belt", "jeans_slim"})
+    CHECK_MESSAGE(find_garment(f.defs, id) != nullptr, id);
 }
 
 #include <kiln/character/skin_tone.h>

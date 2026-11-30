@@ -70,9 +70,12 @@ void creator_panel(CreatorPreview& creator, Scene& scene) {
   }
 
   if (ImGui::CollapsingHeader("Clothes", ImGuiTreeNodeFlags_DefaultOpen)) {
+    bool base = creator.base_clothes();
+    if (ImGui::Checkbox("Base clothes (briefs / sports top)", &base)) creator.set_base_clothes(base);
     const float sex = creator.dna().sex;
     for (const character::GarmentDef& g : creator.garment_library()) {
-      const bool modesty = g.modesty == character::Modesty::Always || (g.modesty == character::Modesty::Female && sex >= 0.5f);
+      const bool modesty = creator.base_clothes() &&
+                           (g.modesty == character::Modesty::Always || (g.modesty == character::Modesty::Female && sex >= 0.5f));
       const bool fits = character::garment_fits(g, sex);
       bool on = modesty || creator.requested(g.id.view());
       ImGui::BeginDisabled(modesty || !fits);
