@@ -12,11 +12,13 @@
 #include <kiln/character/body.h>
 #include <kiln/character/fit.h>
 #include <kiln/character/garment.h>
+#include <kiln/character/jiggle.h>
 #include <kiln/core/file.h>
 #include <kiln/render/skinning.h>
 #include <kiln/rhi/buffer.h>
 
 #include <cstdint>
+#include <memory>
 
 namespace kiln::sandbox {
 
@@ -86,7 +88,12 @@ class CreatorPreview {
   void toggle_garment(std::string_view id);
   // Base (modesty) clothes on or off (user request 2026-11-30: a dev toggle; on by default).
   void set_base_clothes(bool on) { base_clothes_ = on; apply_outfit(); }
-  bool base_clothes() const { return base_clothes_; }  // adds or removes it from the requested outfit
+  bool base_clothes() const { return base_clothes_; }
+  // Jiggle (soft-tissue springs) on/off, and a test hop that makes it visible (dev GUI).
+  void set_jiggle(bool on) { jiggle_on_ = on; }
+  bool jiggle() const { return jiggle_on_; }
+  void set_hop(bool on) { hop_ = on; }
+  bool hop() const { return hop_; }  // adds or removes it from the requested outfit
   // Colour-only DNA fields (skin tone, eyes, hair colour) are read every frame: edit them in place
   // without rebuilding the body.
   character::CharacterDNA& appearance() { return dna_; }
@@ -115,6 +122,13 @@ class CreatorPreview {
   core::Array<float> weights_;
   core::Array<render::GpuVertex> rest_;
   core::Array<math::Transform> local_, model_pose_;
+  // Soft-tissue jiggle (M7b) on the rig's jiggle bones, rebuilt with the body.
+  std::unique_ptr<character::JiggleSystem> jiggle_;
+  character::JiggleHandle jiggle_handle_ = 0;
+  int32_t jiggle_bone_[static_cast<int>(character::JiggleRegion::Count)];
+  bool jiggle_on_ = true, hop_ = false;
+  float last_t_ = -1.0f;
+  void setup_jiggle();
   core::Array<math::Mat4> matrices_;
   core::Array<float> dual_quats_;
   render::GpuSkinner skinner_;

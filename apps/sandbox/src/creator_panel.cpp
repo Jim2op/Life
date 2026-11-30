@@ -69,6 +69,12 @@ void creator_panel(CreatorPreview& creator, Scene& scene) {
     }
   }
 
+  if (ImGui::CollapsingHeader("Motion", ImGuiTreeNodeFlags_DefaultOpen)) {
+    bool jig = creator.jiggle(), hop = creator.hop();
+    if (ImGui::Checkbox("Jiggle (soft tissue)", &jig)) creator.set_jiggle(jig);
+    ImGui::SameLine();
+    if (ImGui::Checkbox("Hop test", &hop)) creator.set_hop(hop);
+  }
   if (ImGui::CollapsingHeader("Clothes", ImGuiTreeNodeFlags_DefaultOpen)) {
     bool base = creator.base_clothes();
     if (ImGui::Checkbox("Base clothes (briefs / sports top)", &base)) creator.set_base_clothes(base);

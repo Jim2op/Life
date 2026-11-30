@@ -226,6 +226,8 @@ int main(int argc, char** argv) {
     } else if (cl.has("--dna-seed")) {
       creator.randomize(static_cast<uint64_t>(cl.value_int("--dna-seed", 1)));
     }
+    if (cl.has("--hop")) creator.set_hop(true);  // jiggle test hop
+    if (cl.has("--no-jiggle")) creator.set_jiggle(false);
     if (cl.has("--sex")) {  // --sex 0..1 overrides the body's sex (review shots of female-only garments)
       character::CharacterDNA d = creator.dna();
       d.sex = std::clamp(static_cast<float>(cl.value_int("--sex", 0)) / 100.0f, 0.0f, 1.0f);

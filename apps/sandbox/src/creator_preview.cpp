@@ -191,6 +191,7 @@ bool CreatorPreview::set_dna(const character::CharacterDNA& dna) {
   // key press, so wait for the device rather than double-buffering the rest buffer.
   vkDeviceWaitIdle(device_->device());
   skinner_.set_rest(skinned_, rest_.data());
+  setup_jiggle();
   if (!apply_hair()) return false;
   place_parts(joint_pos_.data());
   // Modesty clothes depend on the body: re-apply the outfit when that changes.
@@ -629,6 +630,30 @@ void CreatorPreview::randomize(uint64_t seed) {
   set_dna(d);
 }
 
+void CreatorPreview::setup_jiggle() {
+  static const char* const kBones[] = {"breast_l", "breast_r", "belly",          "glute_l",          "glute_r", "thigh_jiggle_l",
+                                       "thigh_jiggle_r", "upperarm_jiggle_l", "upperarm_jiggle_r", nullptr,   nullptr};
+  static_assert(sizeof(kBones) / sizeof(kBones[0]) == static_cast<size_t>(character::JiggleRegion::Count));
+  for (uint32_t r = 0; r < static_cast<uint32_t>(character::JiggleRegion::Count); ++r)
+    jiggle_bone_[r] = kBones[r] ? rig_.find_joint(core::StringId(kBones[r]).value()) : -1;
+  // Body from the DNA: fat/muscle sliders are -1..1; chest and glutes grow with the sex slider.
+  character::JiggleBody b;
+  const float fat = character::CharacterDNA::get(dna_.body, "fat"), muscle = character::CharacterDNA::get(dna_.body, "muscle");
+  b.fat = std::clamp(0.3f + 0.5f * fat, 0.0f, 1.0f);
+  b.muscle = std::clamp(0.5f + 0.5f * muscle, 0.0f, 1.0f);
+  b.chest_size = 0.15f + 0.55f * dna_.sex;
+  b.glute_size = 0.4f + 0.25f * dna_.sex;
+  b.belly_size = 0.2f + 0.5f * b.fat;
+  b.age = dna_.skin.age;
+  b.height_scale = height_ > 0.0f ? height_ / 1.75f : 1.0f;
+  const uint32_t nj = skeleton_.joint_count();
+  for (uint32_t j = 0; j < nj; ++j) local_[j] = skeleton_.rest(j);
+  anim::local_to_model(skeleton_, local_.data(), model_pose_.data());
+  jiggle_ = std::make_unique<character::JiggleSystem>();
+  jiggle_handle_ = jiggle_->add(skeleton_, b, {}, model_pose_.data());
+  last_t_ = -1.0f;
+}
+
 void CreatorPreview::update(float t, uint32_t frame) {
   ZoneScopedN("CreatorPreview::update");
   const uint32_t nj = skeleton_.joint_count();
@@ -642,7 +667,23 @@ void CreatorPreview::update(float t, uint32_t frame) {
   rot(spine_, Vec3::unit_x(), 0.025f * std::sin(t * 1.4f));
   rot(upperarm_l_, Vec3::unit_z(), -0.35f + 0.03f * std::sin(t * 1.4f));
   rot(upperarm_r_, Vec3::unit_z(), 0.35f - 0.03f * std::sin(t * 1.4f));
+  if (hop_ && nj > 0) {  // test hop: 2 small jumps a second, sharp landings
+    const float ph = std::fmod(t * 2.0f, 1.0f);
+    local_[0].translation.y += 0.07f * 4.0f * ph * (1.0f - ph);
+  }
   anim::local_to_model(skeleton_, local_.data(), model_pose_.data());
+  if (jiggle_) {
+    ZoneScopedN("creator jiggle");
+    const float dt = last_t_ < 0.0f ? 0.0f : std::clamp(t - last_t_, 0.0f, 0.1f);
+    last_t_ = t;
+    jiggle_->set_pose(jiggle_handle_, model_pose_.data());
+    if (dt > 0.0f) jiggle_->update(dt);
+    if (jiggle_on_)
+      for (uint32_t r = 0; r < static_cast<uint32_t>(character::JiggleRegion::Count); ++r)
+        if (jiggle_bone_[r] >= 0)
+          model_pose_[static_cast<uint32_t>(jiggle_bone_[r])].translation +=
+              jiggle_->offset(jiggle_handle_, static_cast<character::JiggleRegion>(r));
+  }
   anim::skinning_matrices(skeleton_, model_pose_.data(), matrices_.data());
   for (uint32_t j = 0; j < nj; ++j) {
     const anim::DualQuat q = anim::dual_quat_from_matrix(matrices_[j]);

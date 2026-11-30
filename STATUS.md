@@ -140,6 +140,17 @@ Still to do in M9 (after the review): contact shadows, a proper eye shader (tran
 - The creator's swim preset asks for both swimsuit and trunks: each body wears its own.
 - Tests: male/female/unisex selection in `test_garment.cpp`; the trunks build a closed shell like every garment. Known: the trunks' waistband shows the same ragged triangle-edge hem as the other garments (M11 "clean clipped hems", still to do).
 
+## Character creator session (2026-11-30, user requests)
+
+- **Modesty pieces auto-hide** (`"replaces"` in `garments.json`, `worn_garments`): a bikini top or bralette replaces the sports top, a thong or swim trunks the briefs, the full swimsuit both; they come back when that garment comes off. Outerwear (jeans) replaces nothing. The GUI toggle stays; covered pieces show "(hidden: covered)". Tests in `test_garment.cpp`. No garment was removed from the library (user: keep every garment).
+- **Clean edges:** strap/string fields now measure the distance to the centre line's *segments* in the surface's tangent plane (1 cm normal tolerance) on a smoothed centre line, instead of to jittery surface-projected points (that gave beaded, broken strings). Waists and top hems use pelvis-relative `band` rules (`"joint": "pelvis"` in a band), so they no longer follow the jagged skin-weight boundary between bones. Shots: `docs/screenshots/edges_bikini_front.png`, `edges_bikini_back.png`, `edges_waists_belt.png`.
+- **Layering:** `fit_garment(..., layer_floor)`: garments are fitted inner layer first and each stays 2 layer gaps above the ones under it, so the **belt now rides on `shorts_highwaist` and jeans** instead of sinking in (the belt band is now pelvis-relative, at the jeans waistband). Test: every belt vertex over the shorts sits above them. Known: two tiny specks of a shorts waistband can show through a T-shirt.
+- **Fabrics:** six more CC0 ambientCG sets (Leather037, Leather026, Fabric003, Fabric077, Fabric036, Fabric084; 48.5 MB, approved by the user) via `fetch_fabrics.py` (skips assets on disk), cooked (18 textures) and assigned: brown leather belt, dark denim slim jeans, light denim high-waist shorts, smooth cotton tops, microfiber swimwear (Leather026 cooked for later shoes/jackets). Tinted cloth now keeps the fabric's weave around the tint (`[1,1,1]` shows the fabric's own colour); tints were rescaled ×0.6 to keep the authored look. Shot: `docs/screenshots/fabrics_2026-11-30.png`.
+- **Photoreal upgrade:** sub-plan `docs/plans/01b-photoreal-upgrade.md` (**draft, needs the user's approval**): ordered steps with Low/High/Ultra tiers and costs, and an honest note on what's reachable. Step 1 done: hair cards, brows and lashes cast alpha-tested shadows (`shaders/shadow_alpha.ps.hlsl`).
+- **Jiggle in the creator:** the M7b `JiggleSystem` now drives the rig's jiggle bones (breasts, belly, glutes, thighs, upper arms) from the DNA (fat, muscle, sex, age); GUI "Motion" section (jiggle on/off, hop test), `--hop` / `--no-jiggle`. Verified: same frame after a landing, the chest sits ~1 cm lower with jiggle on. Not done: clothing support from worn garments (sports top) isn't fed in yet; no cheek bones in the rig.
+- Sandbox: `--sex 0..100`, creator cameras `torso`, `back`, `hips`.
+- **Verified 2026-11-30:** release suite 20/20; debug runs with validation (bikini + shorts + belt + hop + GUI; hair shadows): 0 errors.
+
 ## M10: Hair (in progress, model part)
 
 Started 2026-11-30 (user: "M10 hair"). Done so far:
