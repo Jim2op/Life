@@ -87,6 +87,11 @@ struct GarmentDef {
   uint32_t drape = 0;
   Modesty modesty = Modesty::None;
   GarmentSex sex = GarmentSex::Unisex;
+  // Modesty pieces this garment takes the place of when worn (it covers the same area: a bikini top
+  // replaces the sports top, a thong or swim trunks the briefs). "replaces" in the JSON.
+  static constexpr uint32_t kMaxReplaces = 2;
+  DnaId replaces[kMaxReplaces];
+  uint32_t replace_count = 0;
   core::Array<GarmentRule> rules;
   core::Array<math::Vec2> poly;     // region polygons (x, y), base-body metres
   core::Array<math::Vec3> samples;  // strip centre lines, sampled on the base body's surface
@@ -137,7 +142,8 @@ const GarmentDef* find_garment(const core::Array<GarmentDef>& defs, std::string_
 bool garment_fits(const GarmentDef& def, float sex);
 
 // The garments a character actually wears: the requested ones (unknown ids and garments made for the
-// other sex dropped) plus every modesty garment that applies to `sex` and isn't already requested.
+// other sex dropped) plus every modesty garment that applies to `sex`, isn't already requested and
+// isn't replaced by a worn garment that covers the same area (it comes back when that one comes off).
 // Deterministic order: modesty garments first (library order), then the requested ones.
 void worn_garments(const core::Array<GarmentDef>& defs, const DnaId* requested, uint32_t count, float sex,
                    core::Array<const GarmentDef*>& out);

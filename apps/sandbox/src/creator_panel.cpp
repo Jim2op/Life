@@ -77,13 +77,15 @@ void creator_panel(CreatorPreview& creator, Scene& scene) {
       const bool modesty = creator.base_clothes() &&
                            (g.modesty == character::Modesty::Always || (g.modesty == character::Modesty::Female && sex >= 0.5f));
       const bool fits = character::garment_fits(g, sex);
-      bool on = modesty || creator.requested(g.id.view());
+      // A modesty piece hides itself under a garment that replaces it (bikini top, thong, trunks...).
+      const bool covered = modesty && !creator.wearing(g.id.view());
+      bool on = (modesty && !covered) || creator.requested(g.id.view());
       ImGui::BeginDisabled(modesty || !fits);
       if (ImGui::Checkbox(g.name.s, &on)) creator.toggle_garment(g.id.view());
       ImGui::EndDisabled();
       if (modesty || !fits) {
         ImGui::SameLine();
-        ImGui::TextDisabled(modesty ? "(always worn)" : g.sex == character::GarmentSex::Female ? "(female only)" : "(male only)");
+        ImGui::TextDisabled(covered ? "(hidden: covered)" : modesty ? "(always worn)" : g.sex == character::GarmentSex::Female ? "(female only)" : "(male only)");
       }
     }
   }

@@ -61,6 +61,11 @@ class CreatorPreview {
   const char* texture_path(uint32_t i) const;
   static constexpr uint32_t kMaxGarments = 8;
   uint32_t garment_count() const { return worn_count_; }
+  bool wearing(std::string_view id) const {
+    for (uint32_t g = 0; g < worn_count_; ++g)
+      if (worn_[g].def && worn_[g].def->id.view() == id) return true;
+    return false;
+  }
   GarmentDraw garment_draw(uint32_t i) const;
 
   // Head parts: eyeballs (rigid on the eye joints) and fitted proxies (hair, brows, lashes: they

@@ -199,10 +199,30 @@ TEST_CASE("garment: modesty base clothes are always worn and can't be removed") 
   swim[0].set("swimsuit_full");
   swim[1].set("swim_trunks");
   swim[2].set("tshirt");
+  // Swimwear replaces the modesty pieces it covers (user request 2026-11-30).
   worn_garments(f.defs, swim, 3, 0.0f, wear);
-  CHECK(ids() == "briefs swim_trunks tshirt ");
+  CHECK(ids() == "swim_trunks tshirt ");
   worn_garments(f.defs, swim, 3, 1.0f, wear);
-  CHECK(ids() == "briefs sports_top swimsuit_full tshirt ");
+  CHECK(ids() == "swimsuit_full tshirt ");
+  // Auto-hide: a bikini top / bralette hides the sports top, a thong the briefs; each comes back
+  // when the covering piece comes off. Outerwear (jeans) doesn't replace underwear.
+  DnaId bik[2];
+  bik[0].set("bikini_top");
+  bik[1].set("thong");
+  worn_garments(f.defs, bik, 2, 1.0f, wear);
+  CHECK(ids() == "bikini_top thong ");
+  worn_garments(f.defs, bik, 1, 1.0f, wear);
+  CHECK(ids() == "briefs bikini_top ");
+  bik[0].set("bralette");
+  bik[1].set("jeans");
+  worn_garments(f.defs, bik, 2, 1.0f, wear);
+  CHECK(ids() == "briefs bralette jeans ");
+  worn_garments(f.defs, bik + 1, 1, 1.0f, wear);
+  CHECK(ids() == "briefs sports_top jeans ");
+  // A female-only piece on a male body replaces nothing (it isn't worn).
+  bik[0].set("thong");
+  worn_garments(f.defs, bik, 1, 0.0f, wear);
+  CHECK(ids() == "briefs ");
   for (const char* female_only : {"sports_top", "swimsuit_full", "leggings"}) {
     const GarmentDef* d = find_garment(f.defs, female_only);
     REQUIRE(d);

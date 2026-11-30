@@ -256,6 +256,19 @@ bool load_garments(const char* json, size_t size, const GarmentBody& body, core:
         break;
       }
     }
+    if (yyjson_val* rep = yyjson_obj_get(g, "replaces")) {
+      size_t ri, rn;
+      yyjson_val* r;
+      yyjson_arr_foreach(rep, ri, rn, r) {
+        const char* rs = yyjson_get_str(r);
+        if (!rs || d.replace_count >= GarmentDef::kMaxReplaces || !d.replaces[d.replace_count].set(rs)) {
+          why = "garment: replaces must be a list of up to 2 garment ids";
+          break;
+        }
+        ++d.replace_count;
+      }
+      if (why) break;
+    }
     if (const char* tex = yyjson_get_str(yyjson_obj_get(g, "texture"))) {
       if (!d.texture.set(tex)) {
         why = "garment: texture path too long";
@@ -389,9 +402,16 @@ void worn_garments(const core::Array<GarmentDef>& defs, const DnaId* requested, 
       if (requested[i].view() == id) return true;
     return false;
   };
+  auto replaced = [&](std::string_view id) {
+    for (uint32_t i = 0; i < count; ++i)
+      if (const GarmentDef* r = find_garment(defs, requested[i].view()); r && garment_fits(*r, sex))
+        for (uint32_t k = 0; k < r->replace_count; ++k)
+          if (r->replaces[k].view() == id) return true;
+    return false;
+  };
   for (const GarmentDef& d : defs) {
     const bool applies = d.modesty == Modesty::Always || (d.modesty == Modesty::Female && sex >= 0.5f);
-    if (applies && !requested_has(d.id.view())) out.push_back(&d);
+    if (applies && !requested_has(d.id.view()) && !replaced(d.id.view())) out.push_back(&d);
   }
   for (uint32_t i = 0; i < count; ++i)
     if (const GarmentDef* d = find_garment(defs, requested[i].view()); d && garment_fits(*d, sex)) out.push_back(d);

@@ -91,6 +91,7 @@
   },
   {
    "id": "bikini_top",
+   "replaces": ["sports_top"],
    "name": "String bikini top",
    "slot": "underwear",
    "sex": "female",
@@ -173,6 +174,7 @@
   },
   {
    "id": "bralette",
+   "replaces": ["sports_top"],
    "name": "Bralette",
    "slot": "underwear",
    "sex": "female",
@@ -306,6 +308,7 @@
   },
   {
    "id": "thong",
+   "replaces": ["briefs"],
    "name": "Thong swim brief",
    "slot": "underwear",
    "sex": "female",
@@ -416,6 +419,7 @@
   },
   {
    "id": "swimsuit_full",
+   "replaces": ["briefs", "sports_top"],
    "name": "Full-body swimsuit",
    "slot": "base",
    "sex": "female",
@@ -936,6 +940,7 @@
   },
   {
    "id": "swim_trunks",
+   "replaces": ["briefs"],
    "name": "Swim trunks",
    "slot": "legwear",
    "sex": "male",
