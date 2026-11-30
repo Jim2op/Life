@@ -63,6 +63,12 @@ class Scene {
   void frame_camera(render::Camera& camera) const;
   // Creator scene lighting (M9 review presets): studio, daylight, night street.
   void set_light(LightPreset preset);
+  // Key-light shadow map (creator): the frame graph imports it; draw_shadow fills it.
+  static constexpr uint32_t kShadowSize = 2048;
+  bool has_shadow() const { return shadow_.image != VK_NULL_HANDLE; }
+  VkImage shadow_image() const { return shadow_.image; }
+  VkImageView shadow_view() const { return shadow_.view; }
+  void draw_shadow(VkCommandBuffer cmd) const;
   void next_light() { set_light(static_cast<LightPreset>((static_cast<uint32_t>(light_) + 1) % static_cast<uint32_t>(LightPreset::Count))); }
 
  private:
@@ -94,6 +100,11 @@ class Scene {
   bool init_lighting(const char* hdri_dir);
   render::Environment envs_[static_cast<uint32_t>(LightPreset::Count)];
   rhi::Buffer frame_data_;
+  rhi::Image shadow_;
+  rhi::BindlessIndex shadow_index_ = rhi::kInvalidBindless;
+  VkPipeline shadow_pipeline_ = VK_NULL_HANDLE;
+  core::Array<uint32_t> shadow_vs_code_;
+  math::Mat4 light_view_proj_ = math::Mat4::identity();
   LightPreset light_ = LightPreset::Studio;
   float exposure_ = 1.0f;
 };

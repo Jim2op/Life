@@ -18,7 +18,32 @@ struct FrameData {  // must match render::LitFrame (scalar layout)
   float pad0;
   float3 key_color;
   float pad1;
+  float4x4 light_view_proj;  // world -> shadow map clip (x, y in -1..1, z in 0..1), column-major
+  uint shadow_texture;       // bindless depth image, 0xFFFFFFFF = no shadows
+  float shadow_bias;
+  float shadow_texel;        // 1 / shadow map size
+  float pad2;
 };
+
+// Key-light shadow: 3x3 filtered depth comparisons (soft edges), 1 = lit.
+float key_shadow(FrameData f, float3 world, float3 n, float3 l) {
+  if (f.shadow_texture == 0xFFFFFFFFu) return 1.0;
+  // Normal offset: push the lookup point off the surface, more at grazing light, to avoid acne.
+  const float n_l = saturate(dot(n, l));
+  const float3 p = world + n * (0.004 + 0.01 * (1.0 - n_l));
+  const float4 c = mul(f.light_view_proj, float4(p, 1.0));
+  const float2 uv = c.xy * 0.5 + 0.5;
+  if (any(uv < 0.0) || any(uv > 1.0) || c.z > 1.0) return 1.0;
+  float lit = 0.0;
+  [unroll] for (int y = -1; y <= 1; ++y)
+    [unroll] for (int x = -1; x <= 1; ++x) {
+      const float d = g_textures[NonUniformResourceIndex(f.shadow_texture)]
+                          .SampleLevel(g_samplers[2], uv + float2(x, y) * f.shadow_texel, 0.0)
+                          .r;
+      lit += c.z - f.shadow_bias <= d ? 1.0 : 0.0;
+    }
+  return lit / 9.0;
+}
 
 float3 sh_irradiance(FrameData f, float3 n) {
   float3 r = f.sh[0].rgb * 0.282095;
@@ -125,7 +150,7 @@ float4 main(VsOut i) : SV_Target0 {
   const float3 h = normalize(v + l);
   const float n_v = max(dot(n, v), 1e-4), n_l_raw = dot(n, l), n_l = saturate(n_l_raw);
   const float n_h = saturate(dot(n, h)), v_h = saturate(dot(v, h));
-  const float3 key = f.key_color * f.key_intensity;
+  const float3 key = f.key_color * f.key_intensity * key_shadow(f, i.world, ng, l);
   const float3 r = reflect(-v, n);
   float3 color = 0;
 

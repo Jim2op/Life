@@ -355,12 +355,36 @@ int main(int argc, char** argv) {
     render::ResourceId depth = 0;
     const bool use_depth = scene.needs_depth();
     if (use_depth) depth = graph.create_image("depth", {VK_FORMAT_D32_SFLOAT, e});
+    // Key-light shadow map (creator scene): filled every frame, sampled by the lit pass.
+    render::ResourceId shadow = 0;
+    if (scene.has_shadow()) {
+      shadow = graph.import_image("shadow", scene.shadow_image(), scene.shadow_view(), VK_FORMAT_D32_SFLOAT,
+                                  {sandbox::Scene::kShadowSize, sandbox::Scene::kShadowSize}, render::Access::None,
+                                  render::Access::None);
+      auto shadow_pass = [&](render::PassContext& ctx) {
+        VkRenderingAttachmentInfo d{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+        d.imageView = ctx.view(shadow);
+        d.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+        d.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        d.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        d.clearValue.depthStencil = {1.0f, 0};
+        VkRenderingInfo info{VK_STRUCTURE_TYPE_RENDERING_INFO};
+        info.renderArea = {{0, 0}, {sandbox::Scene::kShadowSize, sandbox::Scene::kShadowSize}};
+        info.layerCount = 1;
+        info.pDepthAttachment = &d;
+        vkCmdBeginRendering(ctx.cmd, &info);
+        scene.draw_shadow(ctx.cmd);
+        vkCmdEndRendering(ctx.cmd);
+      };
+      graph.add_pass("shadow", shadow_pass).write(shadow, render::Access::DepthWrite);
+    }
     auto draw = [&](render::PassContext& ctx) {
       scene_pass(ctx.cmd, ctx.view(backbuffer), use_depth ? ctx.view(depth) : VK_NULL_HANDLE, ctx.extent(backbuffer), scene, camera);
     };
     render::FrameGraph::PassBuilder pass = graph.add_pass("scene", draw);
     pass.write(backbuffer, render::Access::ColorWrite);
     if (use_depth) pass.write(depth, render::Access::DepthWrite);
+    if (scene.has_shadow()) pass.read(shadow, render::Access::DepthRead);
 
     auto copy = [&](render::PassContext& ctx) {
       VkBufferImageCopy region{};

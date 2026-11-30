@@ -324,8 +324,35 @@ struct LitFrame {  // must match FrameData in shaders/lit.ps.hlsl
   float env_intensity, key_intensity;
   float key_dir[3], pad0;
   float key_color[3], pad1;
+  float light_view_proj[16];
+  uint32_t shadow_texture;
+  float shadow_bias, shadow_texel, pad2;
 };
-static_assert(sizeof(LitFrame) == 192);
+static_assert(sizeof(LitFrame) == 272);
+
+// Orthographic key-light matrix around the character (feet at y = 0, about 2 m tall): x, y in -1..1
+// over a 1.4 m radius, z in 0..1 (Vulkan clip), column-major.
+Mat4 light_matrix(Vec3 to_light) {
+  const Vec3 center{0.0f, 0.95f, 0.0f};
+  const float radius = 1.4f, range = 8.0f;
+  const Vec3 fwd = normalize(-to_light);  // the light looks along -to_light
+  const Vec3 up0 = std::fabs(fwd.y) > 0.95f ? Vec3{0, 0, 1} : Vec3{0, 1, 0};
+  const Vec3 right = normalize(cross(fwd, up0));
+  const Vec3 up = cross(right, fwd);
+  const Vec3 eye = center - fwd * (range * 0.5f);
+  Mat4 m = Mat4::identity();
+  // Rows: x = right / r, y = up / r, z = fwd / range (shifted so the eye is at 0).
+  const Vec3 rows[3] = {right / radius, up / radius, fwd / range};
+  const float offs[3] = {-dot(right, center) / radius, -dot(up, center) / radius, -dot(fwd, eye) / range};
+  for (int r = 0; r < 3; ++r) {
+    m.cols[0][r] = rows[r].x;
+    m.cols[1][r] = rows[r].y;
+    m.cols[2][r] = rows[r].z;
+    m.cols[3][r] = offs[r];
+  }
+  m.cols[0][3] = 0, m.cols[1][3] = 0, m.cols[2][3] = 0, m.cols[3][3] = 1;
+  return m;
+}
 const char* const kHdri[] = {"studio_small_09_2k.hdr", "wide_street_01_2k.hdr", "hansaplatz_2k.hdr"};
 }  // namespace
 
@@ -349,6 +376,25 @@ bool Scene::init_lighting(const char* hdri_dir) {
   if (!rhi::create_buffer(*device_, sizeof(LitFrame), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
                           rhi::MemoryUsage::Upload, frame_data_))
     return false;
+  // Shadow map + depth-only pipeline (same vertex shader, no pixel shader).
+  if (!rhi::create_image_2d(*device_, kShadowSize, kShadowSize, VK_FORMAT_D32_SFLOAT,
+                            VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, shadow_))
+    return false;
+  shadow_index_ = bindless_->add_sampled_image(shadow_.view);
+  {
+    char path[600];
+    std::snprintf(path, sizeof(path), "%s/mesh.vs.spv", shader_dir_);
+    if (!rhi::load_spirv(path, shadow_vs_code_)) return false;
+    rhi::GraphicsPipelineDesc sd;
+    sd.vs = rhi::shader_bytes(shadow_vs_code_);
+    sd.depth_format = VK_FORMAT_D32_SFLOAT;
+    sd.depth_test = sd.depth_write = true;
+    sd.depth_compare = VK_COMPARE_OP_LESS;
+    sd.cull = VK_CULL_MODE_NONE;
+    sd.name = "shadow depth";
+    shadow_pipeline_ = rhi::create_graphics_pipeline(*device_, bindless_->layout(), sd);
+    if (shadow_pipeline_ == VK_NULL_HANDLE) return false;
+  }
   set_light(LightPreset::Studio);
   return true;
 }
@@ -371,6 +417,11 @@ void Scene::set_light(LightPreset preset) {
   const Vec3 col = kmax > 0 ? kc / kmax : Vec3{1, 1, 1};
   f.key_dir[0] = e.sun_direction.x, f.key_dir[1] = e.sun_direction.y, f.key_dir[2] = e.sun_direction.z;
   f.key_color[0] = col.x, f.key_color[1] = col.y, f.key_color[2] = col.z;
+  light_view_proj_ = light_matrix(e.sun_direction);
+  std::memcpy(f.light_view_proj, &light_view_proj_, sizeof(f.light_view_proj));
+  f.shadow_texture = shadow_index_;
+  f.shadow_bias = 0.0008f;
+  f.shadow_texel = 1.0f / static_cast<float>(kShadowSize);
   std::memcpy(frame_data_.mapped, &f, sizeof(f));
   rhi::flush_buffer(*device_, frame_data_);
   exposure_ = preset == LightPreset::Studio ? 1.2f : preset == LightPreset::Daylight ? 0.35f : 1.5f;
@@ -417,6 +468,32 @@ void Scene::update(uint32_t slot) {
     out[p] = make_instance(t.translation, t.rotation, {1, 1, 1}, color, 0.55f, 0.0f);
   }
   rhi::flush_buffer(*device_, dynamic_);
+}
+
+void Scene::draw_shadow(VkCommandBuffer cmd) const {
+  if (shadow_pipeline_ == VK_NULL_HANDLE || kind_ != SceneKind::Creator) return;
+  const VkViewport vp{0.0f, 0.0f, static_cast<float>(kShadowSize), static_cast<float>(kShadowSize), 0.0f, 1.0f};
+  const VkRect2D scissor{{0, 0}, {kShadowSize, kShadowSize}};
+  vkCmdSetViewport(cmd, 0, 1, &vp);
+  vkCmdSetScissor(cmd, 0, 1, &scissor);
+  vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, shadow_pipeline_);
+  MeshPush push{};
+  std::memcpy(push.view_proj, &light_view_proj_, sizeof(push.view_proj));
+  const VkDeviceAddress dynamic_base = dynamic_.address + VkDeviceAddress{slot_} * dynamic_count_ * sizeof(GpuInstance);
+  push.vertices = creator_->vertices();
+  push.instances = dynamic_base;
+  vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
+  vkCmdBindIndexBuffer(cmd, creator_->index_buffer(), 0, VK_INDEX_TYPE_UINT32);
+  vkCmdDrawIndexed(cmd, creator_->index_count(), 1, 0, 0, 0);
+  for (uint32_t g = 0; g < creator_->garment_count(); ++g) {
+    const CreatorPreview::GarmentDraw d = creator_->garment_draw(g);
+    if (d.index_count == 0) continue;
+    push.vertices = d.vertices;
+    push.instances = dynamic_base + VkDeviceAddress{1 + g} * sizeof(GpuInstance);
+    vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
+    vkCmdBindIndexBuffer(cmd, d.indices, 0, VK_INDEX_TYPE_UINT32);
+    vkCmdDrawIndexed(cmd, d.index_count, 1, 0, 0, 0);
+  }
 }
 
 void Scene::frame_camera(render::Camera& camera) const {
@@ -498,6 +575,10 @@ void Scene::shutdown() {
   rhi::destroy_buffer(*device_, instances_);
   rhi::destroy_buffer(*device_, dynamic_);
   rhi::destroy_buffer(*device_, frame_data_);
+  rhi::destroy_pipeline(*device_, shadow_pipeline_);
+  if (shadow_index_ != rhi::kInvalidBindless) bindless_->remove_sampled_image(shadow_index_);
+  shadow_index_ = rhi::kInvalidBindless;
+  rhi::destroy_image(*device_, shadow_);
   for (render::Environment& e : envs_) render::destroy_environment(*device_, *bindless_, e);
   if (checker_index_ != rhi::kInvalidBindless) bindless_->remove_sampled_image(checker_index_);
   checker_index_ = rhi::kInvalidBindless;

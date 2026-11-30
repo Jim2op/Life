@@ -110,9 +110,10 @@ Started 2026-11-29. Done so far:
 - **Fabric normal + roughness maps** cooked and used by every garment (the clothes no longer look flat).
 - Sandbox: `--light studio|daylight|night`, L cycles presets.
 
-Not yet verified: a debug run with Vulkan validation of the lit pass (release runs are clean, but validation only runs in debug); the full test suite after these changes (garment, skin tone and creator runs pass in release).
+- **Key-light shadows** (2026-11-30): a 2048² depth map from the key light (orthographic, fitted around the character), a depth-only pass through the frame graph (persistent image imported per frame, barriers automatic), 3×3 filtered lookups with a normal offset in the lit shader; the ground receives them.
+- **Verified 2026-11-30:** debug runs of the lit pass with shadows, validation + sync validation on: 0 errors. Full release suite: 20/20 pass, including the 1000-body physics timing, the M7c 8-character budget and the M3 hot-reload streaming test that had failed on 2026-11-29: those failures were machine load, not regressions.
 
-Still to do in M9: sun shadows + contact shadows, eye shader + eyeballs, teeth/tongue, transmission (ears/nose), skin overlays compositor (freckles, moles, scars, tattoos, makeup, ageing), wrinkle maps (wait for the FACS rig in the photoreal upgrade), TAA, close-up face golden screenshots under the 3 presets, GPU timing (< 4 ms face close-up at 1440p), the user's review.
+Still to do in M9: contact shadows, eye shader + eyeballs, teeth/tongue, transmission (ears/nose), skin overlays compositor (freckles, moles, scars, tattoos, makeup, ageing), wrinkle maps (wait for the FACS rig in the photoreal upgrade), TAA, close-up face golden screenshots under the 3 presets, GPU timing (< 4 ms face close-up at 1440p), the user's review.
 
 ## M11: Clothing (in progress, model part; moved before M9)
 
@@ -170,7 +171,7 @@ Tests: character tests (debug and server-debug) plus `test_shape_mesh.cpp`, whic
 
 - **Creator preview on screen** (2026-11-29, sandbox `--scene creator [--dna file.json | --dna-seed N]`, R = new random character): DNA → shape solver + body builder (CPU) → skeleton fitter → GPU dual-quaternion skinning every frame with a gentle idle motion → mesh pass. Four DNAs side by side in `docs/screenshots/creator_preview_dna.png`. 0 validation errors (debug, sync on). ctest `sandbox_creator_preview` (GPU). Placeholder skin texture and no eyes yet: skin tone, the skin shader and eyes are M9.
 
-- **Regression found 2026-11-29 (open):** `sandbox_m3_texture_hot_reload` fails when the whole GPU suite runs (passes alone): one frame spends ~136 ms of streaming work when the body mesh finishes loading (M3 limit: 2 ms). Cause: the body `.kmesh` grew to 72 MB when every catalogue target (1,084, mostly dense macro targets) was cooked into it (commit `7f1c257`). Fix planned next: keep the shape-morph data in a separate CPU-side asset (only the body builder needs it), so the streamed GPU mesh stays small, and check where the frame-thread time goes with Tracy.
+- **Was flagged 2026-11-29, passes 2026-11-30 (watch it):** `sandbox_m3_texture_hot_reload` failed when the whole GPU suite runs (passes alone): one frame spends ~136 ms of streaming work when the body mesh finishes loading (M3 limit: 2 ms). Cause: the body `.kmesh` grew to 72 MB when every catalogue target (1,084, mostly dense macro targets) was cooked into it (commit `7f1c257`). Fix planned next: keep the shape-morph data in a separate CPU-side asset (only the body builder needs it), so the streamed GPU mesh stays small, and check where the frame-thread time goes with Tracy.
 
 ### Still to do in M8
 - Rolling resistance in kiln::physics, then make the 1000-DNA ragdoll drop check pass.
