@@ -104,8 +104,9 @@ class Scene {
   rhi::Image shadow_;
   rhi::BindlessIndex shadow_index_ = rhi::kInvalidBindless;
   VkPipeline shadow_pipeline_ = VK_NULL_HANDLE;
+  VkPipeline shadow_alpha_pipeline_ = VK_NULL_HANDLE;  // alpha-tested shadow depth (hair cards)
   VkPipeline hair_pipeline_ = VK_NULL_HANDLE, hair_blend_pipeline_ = VK_NULL_HANDLE;  // creator hair cards (M10)
-  core::Array<uint32_t> shadow_vs_code_;
+  core::Array<uint32_t> shadow_vs_code_, shadow_ps_code_;
   math::Mat4 light_view_proj_ = math::Mat4::identity();
   LightPreset light_ = LightPreset::Studio;
   float exposure_ = 1.0f;

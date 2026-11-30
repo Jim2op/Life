@@ -410,6 +410,12 @@ bool Scene::init_lighting(const char* hdri_dir) {
     sd.name = "shadow depth";
     shadow_pipeline_ = rhi::create_graphics_pipeline(*device_, bindless_->layout(), sd);
     if (shadow_pipeline_ == VK_NULL_HANDLE) return false;
+    std::snprintf(path, sizeof(path), "%s/shadow_alpha.ps.spv", shader_dir_);
+    if (!rhi::load_spirv(path, shadow_ps_code_)) return false;
+    sd.ps = rhi::shader_bytes(shadow_ps_code_);
+    sd.name = "shadow depth (alpha-tested)";
+    shadow_alpha_pipeline_ = rhi::create_graphics_pipeline(*device_, bindless_->layout(), sd);
+    if (shadow_alpha_pipeline_ == VK_NULL_HANDLE) return false;
   }
   set_light(LightPreset::Studio);
   return true;
@@ -506,6 +512,7 @@ void Scene::draw_shadow(VkCommandBuffer cmd) const {
   vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, shadow_pipeline_);
   MeshPush push{};
   std::memcpy(push.view_proj, &light_view_proj_, sizeof(push.view_proj));
+  push.sampler_index = bindless_->default_sampler(rhi::BindlessHeap::kAnisoRepeat);
   const VkDeviceAddress dynamic_base = dynamic_.address + VkDeviceAddress{slot_} * dynamic_count_ * sizeof(GpuInstance);
   push.vertices = creator_->vertices();
   push.instances = dynamic_base;
@@ -517,6 +524,17 @@ void Scene::draw_shadow(VkCommandBuffer cmd) const {
     if (d.index_count == 0) continue;
     push.vertices = d.vertices;
     push.instances = dynamic_base + VkDeviceAddress{1 + g} * sizeof(GpuInstance);
+    vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
+    vkCmdBindIndexBuffer(cmd, d.indices, 0, VK_INDEX_TYPE_UINT32);
+    vkCmdDrawIndexed(cmd, d.index_count, 1, 0, 0, 0);
+  }
+  // Hair cards, brows, lashes: alpha-tested (the opaque-pass instance, material 3).
+  vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, shadow_alpha_pipeline_);
+  for (uint32_t i = 0; i < creator_->part_count(); ++i) {
+    const CreatorPreview::GarmentDraw d = creator_->part_draw(i);
+    if (d.material != 3 || d.index_count == 0) continue;
+    push.vertices = d.vertices;
+    push.instances = dynamic_base + VkDeviceAddress{1 + CreatorPreview::kMaxGarments + 2 * i} * sizeof(GpuInstance);
     vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
     vkCmdBindIndexBuffer(cmd, d.indices, 0, VK_INDEX_TYPE_UINT32);
     vkCmdDrawIndexed(cmd, d.index_count, 1, 0, 0, 0);
@@ -617,6 +635,7 @@ void Scene::shutdown() {
   rhi::destroy_buffer(*device_, dynamic_);
   rhi::destroy_buffer(*device_, frame_data_);
   rhi::destroy_pipeline(*device_, shadow_pipeline_);
+  rhi::destroy_pipeline(*device_, shadow_alpha_pipeline_);
   rhi::destroy_pipeline(*device_, hair_pipeline_);
   rhi::destroy_pipeline(*device_, hair_blend_pipeline_);
   if (shadow_index_ != rhi::kInvalidBindless) bindless_->remove_sampled_image(shadow_index_);
