@@ -8,7 +8,8 @@ per file) so a re-fetch can be verified. Record of origin: data/source/LICENSES.
 
 Usage: python -I tools/scripts/fetch_fabrics.py
 Needs: Python 3.9+ (standard library only). Works on Windows and Linux.
-Download approved by the user on 2026-11-29 (about 47 MB in total).
+Download approved by the user on 2026-11-29 (about 47 MB) and 2026-11-30 (six more, about 48 MB).
+Assets already on disk are skipped.
 """
 import hashlib
 import io
@@ -21,7 +22,10 @@ import zipfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEST = os.path.join(ROOT, "data", "source", "fabrics")
 API = "https://ambientcg.com/api/v2/full_json?id={id}&include=downloadData"
-ASSETS = ["Fabric069", "Fabric019", "Fabric032", "Fabric070", "Fabric048", "Fabric082A"]
+ASSETS = ["Fabric069", "Fabric019", "Fabric032", "Fabric070", "Fabric048", "Fabric082A",
+          # 2026-11-30 (approved by the user, about 48 MB): leather (belt; black for shoes/jackets later),
+          # dark and light-wash denim, smooth woven cotton, soft microfiber (swimwear)
+          "Leather037", "Leather026", "Fabric003", "Fabric077", "Fabric036", "Fabric084"]
 KEEP = ("_Color.jpg", "_NormalGL.jpg", "_Roughness.jpg")
 UA = {"User-Agent": "kiln-asset-fetch"}
 
@@ -43,6 +47,9 @@ def main():
     os.makedirs(DEST, exist_ok=True)
     total = 0
     for asset in ASSETS:
+        if os.path.isdir(os.path.join(DEST, asset)) and len(os.listdir(os.path.join(DEST, asset))) >= len(KEEP):
+            print(f"have {asset}", flush=True)
+            continue
         meta = json.loads(get(API.format(id=asset)))
         found = [a for a in meta.get("foundAssets", []) if a.get("assetId") == asset]
         if not found:

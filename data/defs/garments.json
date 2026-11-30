@@ -8,9 +8,9 @@
    "layer": 1,
    "thickness": 0.0012,
    "color": [
-    0.88,
-    0.88,
-    0.9
+    0.528,
+    0.528,
+    0.54
    ],
    "roughness": 0.8,
    "cover": [
@@ -55,9 +55,9 @@
    "texture": "textures/fabric_knit.ktex",
    "uv_scale": 14,
    "color": [
-    0.85,
-    0.85,
-    0.88
+    0.51,
+    0.51,
+    0.528
    ],
    "roughness": 0.7,
    "cover": [
@@ -108,9 +108,9 @@
    "layer": 2,
    "thickness": 0.0012,
    "color": [
-    0.75,
-    0.08,
-    0.12
+    0.45,
+    0.048,
+    0.072
    ],
    "roughness": 0.55,
    "cover": [
@@ -175,9 +175,9 @@
      }
     }
    ],
-   "texture": "textures/fabric_polyester.ktex",
-   "normal_map": "textures/fabric_polyester_normal.ktex",
-   "rough_map": "textures/fabric_polyester_rough.ktex",
+   "texture": "textures/fabric_microfiber.ktex",
+   "normal_map": "textures/fabric_microfiber_normal.ktex",
+   "rough_map": "textures/fabric_microfiber_rough.ktex",
    "uv_scale": 12,
    "ease": 0.0,
    "drape": 0
@@ -193,9 +193,9 @@
    "layer": 2,
    "thickness": 0.0015,
    "color": [
-    0.85,
-    0.8,
-    0.72
+    0.51,
+    0.48,
+    0.432
    ],
    "roughness": 0.75,
    "cover": [
@@ -329,9 +329,9 @@
    "layer": 2,
    "thickness": 0.0012,
    "color": [
-    0.75,
-    0.08,
-    0.12
+    0.45,
+    0.048,
+    0.072
    ],
    "roughness": 0.55,
    "cover": [
@@ -424,9 +424,9 @@
      }
     }
    ],
-   "texture": "textures/fabric_polyester.ktex",
-   "normal_map": "textures/fabric_polyester_normal.ktex",
-   "rough_map": "textures/fabric_polyester_rough.ktex",
+   "texture": "textures/fabric_microfiber.ktex",
+   "normal_map": "textures/fabric_microfiber_normal.ktex",
+   "rough_map": "textures/fabric_microfiber_rough.ktex",
    "uv_scale": 12,
    "ease": 0.0,
    "drape": 0
@@ -443,9 +443,9 @@
    "layer": 2,
    "thickness": 0.002,
    "color": [
-    0.12,
-    0.28,
-    0.65
+    0.072,
+    0.168,
+    0.39
    ],
    "roughness": 0.4,
    "cover": [
@@ -501,12 +501,12 @@
      "to": 0.95
     }
    ],
-   "texture": "textures/fabric_knit.ktex",
+   "texture": "textures/fabric_microfiber.ktex",
    "uv_scale": 14,
    "ease": 0.0,
    "drape": 2,
-   "normal_map": "textures/fabric_knit_normal.ktex",
-   "rough_map": "textures/fabric_knit_rough.ktex"
+   "normal_map": "textures/fabric_microfiber_normal.ktex",
+   "rough_map": "textures/fabric_microfiber_rough.ktex"
   },
   {
    "id": "tank_top",
@@ -653,12 +653,12 @@
      }
     }
    ],
-   "texture": "textures/fabric_cotton.ktex",
+   "texture": "textures/fabric_cotton_smooth.ktex",
    "uv_scale": 12,
    "ease": 0.012,
    "drape": 10,
-   "normal_map": "textures/fabric_cotton_normal.ktex",
-   "rough_map": "textures/fabric_cotton_rough.ktex"
+   "normal_map": "textures/fabric_cotton_smooth_normal.ktex",
+   "rough_map": "textures/fabric_cotton_smooth_rough.ktex"
   },
   {
    "id": "tshirt",
@@ -667,9 +667,9 @@
    "layer": 3,
    "thickness": 0.002,
    "color": [
-    0.16,
-    0.17,
-    0.2
+    0.096,
+    0.102,
+    0.12
    ],
    "roughness": 0.9,
    "cover": [
@@ -713,12 +713,12 @@
      "to": 0.45
     }
    ],
-   "texture": "textures/fabric_cotton.ktex",
+   "texture": "textures/fabric_cotton_smooth.ktex",
    "uv_scale": 12,
    "ease": 0.016,
    "drape": 12,
-   "normal_map": "textures/fabric_cotton_normal.ktex",
-   "rough_map": "textures/fabric_cotton_rough.ktex"
+   "normal_map": "textures/fabric_cotton_smooth_normal.ktex",
+   "rough_map": "textures/fabric_cotton_smooth_rough.ktex"
   },
   {
    "id": "longsleeve",
@@ -727,9 +727,9 @@
    "layer": 3,
    "thickness": 0.002,
    "color": [
-    0.6,
-    0.16,
-    0.14
+    0.36,
+    0.096,
+    0.084
    ],
    "roughness": 0.9,
    "cover": [
@@ -779,12 +779,12 @@
      "to": 0.9
     }
    ],
-   "texture": "textures/fabric_cotton.ktex",
+   "texture": "textures/fabric_cotton_smooth.ktex",
    "uv_scale": 12,
    "ease": 0.012,
    "drape": 10,
-   "normal_map": "textures/fabric_cotton_normal.ktex",
-   "rough_map": "textures/fabric_cotton_rough.ktex"
+   "normal_map": "textures/fabric_cotton_smooth_normal.ktex",
+   "rough_map": "textures/fabric_cotton_smooth_rough.ktex"
   },
   {
    "id": "raglan_top",
@@ -793,9 +793,9 @@
    "layer": 3,
    "thickness": 0.002,
    "color": [
-    0.62,
-    0.63,
-    0.66
+    0.372,
+    0.378,
+    0.396
    ],
    "roughness": 0.9,
    "cover": [
@@ -845,12 +845,12 @@
      "to": 0.97
     }
    ],
-   "texture": "textures/fabric_cotton.ktex",
+   "texture": "textures/fabric_cotton_smooth.ktex",
    "uv_scale": 12,
    "ease": 0.005,
    "drape": 4,
-   "normal_map": "textures/fabric_cotton_normal.ktex",
-   "rough_map": "textures/fabric_cotton_rough.ktex"
+   "normal_map": "textures/fabric_cotton_smooth_normal.ktex",
+   "rough_map": "textures/fabric_cotton_smooth_rough.ktex"
   },
   {
    "id": "hoodie",
@@ -859,9 +859,9 @@
    "layer": 4,
    "thickness": 0.004,
    "color": [
-    0.42,
-    0.45,
-    0.5
+    0.252,
+    0.27,
+    0.3
    ],
    "roughness": 0.95,
    "cover": [
@@ -925,9 +925,9 @@
    "layer": 5,
    "thickness": 0.008,
    "color": [
-    0.35,
-    0.55,
-    0.4
+    0.21,
+    0.33,
+    0.24
    ],
    "roughness": 0.6,
    "cover": [
@@ -968,9 +968,9 @@
    "layer": 2,
    "thickness": 0.0025,
    "color": [
-    0.75,
-    0.8,
-    0.9
+    1.0,
+    1.0,
+    1.0
    ],
    "roughness": 0.85,
    "cover": [
@@ -1014,9 +1014,9 @@
    "layer": 2,
    "thickness": 0.0012,
    "color": [
-    0.05,
-    0.09,
-    0.22
+    0.03,
+    0.054,
+    0.132
    ],
    "roughness": 0.6,
    "cover": [
@@ -1042,12 +1042,12 @@
      "to": 0.25
     }
    ],
-   "texture": "textures/fabric_polyester.ktex",
+   "texture": "textures/fabric_microfiber.ktex",
    "uv_scale": 12,
    "ease": 0.006,
    "drape": 6,
-   "normal_map": "textures/fabric_polyester_normal.ktex",
-   "rough_map": "textures/fabric_polyester_rough.ktex"
+   "normal_map": "textures/fabric_microfiber_normal.ktex",
+   "rough_map": "textures/fabric_microfiber_rough.ktex"
   },
   {
    "id": "jeans",
@@ -1104,9 +1104,9 @@
    "layer": 2,
    "thickness": 0.0025,
    "color": [
-    0.62,
-    0.7,
-    0.85
+    1.0,
+    1.0,
+    1.0
    ],
    "roughness": 0.85,
    "cover": [
@@ -1139,12 +1139,12 @@
      "to": 0.36
     }
    ],
-   "texture": "textures/fabric_denim.ktex",
+   "texture": "textures/fabric_denim_light.ktex",
    "uv_scale": 10,
    "ease": 0.016,
    "drape": 8,
-   "normal_map": "textures/fabric_denim_normal.ktex",
-   "rough_map": "textures/fabric_denim_rough.ktex"
+   "normal_map": "textures/fabric_denim_light_normal.ktex",
+   "rough_map": "textures/fabric_denim_light_rough.ktex"
   },
   {
    "id": "belt",
@@ -1153,9 +1153,9 @@
    "layer": 4,
    "thickness": 0.003,
    "color": [
-    0.16,
-    0.09,
-    0.05
+    1.0,
+    1.0,
+    1.0
    ],
    "roughness": 0.45,
    "cover": [
@@ -1169,7 +1169,11 @@
     }
    ],
    "ease": 0.02,
-   "drape": 8
+   "drape": 8,
+   "texture": "textures/fabric_leather_brown.ktex",
+   "normal_map": "textures/fabric_leather_brown_normal.ktex",
+   "rough_map": "textures/fabric_leather_brown_rough.ktex",
+   "uv_scale": 6
   },
   {
    "id": "jeans_slim",
@@ -1178,9 +1182,9 @@
    "layer": 2,
    "thickness": 0.003,
    "color": [
-    0.2,
-    0.25,
-    0.38
+    1.0,
+    1.0,
+    1.0
    ],
    "roughness": 0.85,
    "cover": [
@@ -1212,12 +1216,12 @@
      "to": 0.93
     }
    ],
-   "texture": "textures/fabric_denim.ktex",
+   "texture": "textures/fabric_denim_dark.ktex",
    "uv_scale": 10,
    "ease": 0.004,
    "drape": 3,
-   "normal_map": "textures/fabric_denim_normal.ktex",
-   "rough_map": "textures/fabric_denim_rough.ktex"
+   "normal_map": "textures/fabric_denim_dark_normal.ktex",
+   "rough_map": "textures/fabric_denim_dark_rough.ktex"
   },
   {
    "id": "leggings",
@@ -1227,9 +1231,9 @@
    "layer": 1,
    "thickness": 0.0012,
    "color": [
-    0.12,
-    0.12,
-    0.14
+    0.072,
+    0.072,
+    0.084
    ],
    "roughness": 0.45,
    "cover": [

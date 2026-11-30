@@ -22,6 +22,13 @@ float4 main(VsOut i) : SV_Target0 {
                              .SampleLevel(g_samplers[NonUniformResourceIndex(g_push.sampler_index)], uv, 14.0)
                              .rgb;
       albedo *= clamp(tex / max(avg, 0.02), 0.0, 2.0);
+    } else if (inst.material == 2u && any(inst.base_color < 0.99)) {
+      // Cloth with a tint: the tint is the colour, the fabric adds its weave around its own average
+      // (a white tint [1,1,1] shows the fabric's own colour: denim, leather).
+      const float3 avg = g_textures[NonUniformResourceIndex(inst.texture)]
+                             .SampleLevel(g_samplers[NonUniformResourceIndex(g_push.sampler_index)], uv, 14.0)
+                             .rgb;
+      albedo *= clamp(tex / max(avg, 0.02), 0.0, 2.0);
     } else {
       albedo *= tex;
     }
