@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace kiln::sandbox {
@@ -222,6 +223,21 @@ bool Scene::init(const SceneInit& init, SceneKind kind) {
     if (!build_meshes(init)) return false;
   }
   pipeline_ = rhi::create_graphics_pipeline(*device_, bindless_->layout(), pd, init.cache);
+  if (pipeline_ != VK_NULL_HANDLE && kind == SceneKind::Creator) {  // hair cards (M10): two-sided, two passes
+    char path[600];
+    std::snprintf(path, sizeof(path), "%s/hair.ps.spv", shader_dir_);
+    if (!rhi::load_spirv(path, hair_ps_code_)) return false;
+    rhi::GraphicsPipelineDesc hd = pd;
+    hd.ps = rhi::shader_bytes(hair_ps_code_);
+    hd.cull = VK_CULL_MODE_NONE;
+    hd.name = "hair cards";
+    hair_pipeline_ = rhi::create_graphics_pipeline(*device_, bindless_->layout(), hd, init.cache);
+    hd.depth_write = false;
+    hd.blend = rhi::BlendMode::Alpha;
+    hd.name = "hair fringe";
+    hair_blend_pipeline_ = rhi::create_graphics_pipeline(*device_, bindless_->layout(), hd, init.cache);
+    if (hair_pipeline_ == VK_NULL_HANDLE || hair_blend_pipeline_ == VK_NULL_HANDLE) return false;
+  }
   return pipeline_ != VK_NULL_HANDLE;
 }
 
@@ -281,8 +297,8 @@ bool Scene::build_meshes(const SceneInit& init) {
   } else if (kind_ == SceneKind::Body || kind_ == SceneKind::Creator) {
     // The body: one instance in the per-frame buffer (its texture index can change on hot reload),
     // plus one per worn garment in the creator scene.
-    dynamic_count_ = kind_ == SceneKind::Creator ? 1 + CreatorPreview::kMaxGarments + CreatorPreview::kMaxParts : 1;
-    if (!rhi::create_buffer(*device_, size_t{kSlots} * sizeof(GpuInstance),
+    dynamic_count_ = kind_ == SceneKind::Creator ? 1 + CreatorPreview::kMaxGarments + 2 * CreatorPreview::kMaxParts : 1;
+    if (!rhi::create_buffer(*device_, size_t{kSlots} * dynamic_count_ * sizeof(GpuInstance),
                             VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
                             rhi::MemoryUsage::Upload, dynamic_))
       return false;
@@ -448,9 +464,12 @@ void Scene::update(uint32_t slot) {
       for (uint32_t i = 0; i < creator_->part_count(); ++i) {
         const CreatorPreview::GarmentDraw d = creator_->part_draw(i);
         const uint32_t ptex = d.texture[0] ? gpu_->texture(asset::AssetId::from_path(d.texture)) : rhi::kInvalidBindless;
-        out[1 + CreatorPreview::kMaxGarments + i] =
-            make_instance({0, lift, 0}, Quat::identity(), {1, 1, 1}, {d.color[0], d.color[1], d.color[2]}, d.roughness, 0.0f,
-                          ptex, 1.0f, rhi::kInvalidBindless, rhi::kInvalidBindless, 0);
+        // Two instances per part: hair cards draw an alpha-tested pass (material 3) and a blended
+        // fringe pass (material 4).
+        for (uint32_t pass = 0; pass < 2; ++pass)
+          out[1 + CreatorPreview::kMaxGarments + 2 * i + pass] =
+              make_instance({0, lift, 0}, Quat::identity(), {1, 1, 1}, {d.color[0], d.color[1], d.color[2]}, d.roughness, 0.0f,
+                            ptex, 1.0f, rhi::kInvalidBindless, rhi::kInvalidBindless, d.material + (d.material == 3 ? pass : 0));
       }
     // Untextured until the skin streams in: a neutral clay colour.
     Vec3 color = tex != rhi::kInvalidBindless ? Vec3{1, 1, 1} : Vec3{0.7f, 0.66f, 0.62f};
@@ -563,13 +582,19 @@ void Scene::draw(VkCommandBuffer cmd, VkExtent2D extent, const render::Camera& c
       vkCmdBindIndexBuffer(cmd, d.indices, 0, VK_INDEX_TYPE_UINT32);
       vkCmdDrawIndexed(cmd, d.index_count, 1, 0, 0, 0);
     }
-    for (uint32_t i = 0; i < creator_->part_count(); ++i) {
-      const CreatorPreview::GarmentDraw d = creator_->part_draw(i);
-      push.vertices = d.vertices;
-      push.instances = dynamic_base + VkDeviceAddress{1 + CreatorPreview::kMaxGarments + i} * sizeof(GpuInstance);
-      vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
-      vkCmdBindIndexBuffer(cmd, d.indices, 0, VK_INDEX_TYPE_UINT32);
-      vkCmdDrawIndexed(cmd, d.index_count, 1, 0, 0, 0);
+    // Opaque parts (eyes) with the lit pipeline, then hair cards: alpha-tested, then the blended fringe.
+    for (uint32_t pass = 0; pass < 3; ++pass) {
+      if (pass == 1) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, hair_pipeline_);
+      if (pass == 2) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, hair_blend_pipeline_);
+      for (uint32_t i = 0; i < creator_->part_count(); ++i) {
+        const CreatorPreview::GarmentDraw d = creator_->part_draw(i);
+        if ((d.material == 3) != (pass > 0) || (pass > 0 && hair_pipeline_ == VK_NULL_HANDLE)) continue;
+        push.vertices = d.vertices;
+        push.instances = dynamic_base + VkDeviceAddress{1 + CreatorPreview::kMaxGarments + 2 * i + (pass == 2 ? 1 : 0)} * sizeof(GpuInstance);
+        vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
+        vkCmdBindIndexBuffer(cmd, d.indices, 0, VK_INDEX_TYPE_UINT32);
+        vkCmdDrawIndexed(cmd, d.index_count, 1, 0, 0, 0);
+      }
     }
   }
   if (kind_ == SceneKind::Body) {
@@ -592,6 +617,8 @@ void Scene::shutdown() {
   rhi::destroy_buffer(*device_, dynamic_);
   rhi::destroy_buffer(*device_, frame_data_);
   rhi::destroy_pipeline(*device_, shadow_pipeline_);
+  rhi::destroy_pipeline(*device_, hair_pipeline_);
+  rhi::destroy_pipeline(*device_, hair_blend_pipeline_);
   if (shadow_index_ != rhi::kInvalidBindless) bindless_->remove_sampled_image(shadow_index_);
   shadow_index_ = rhi::kInvalidBindless;
   rhi::destroy_image(*device_, shadow_);

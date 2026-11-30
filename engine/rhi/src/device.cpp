@@ -83,7 +83,7 @@ struct RequiredFeatures {
   void query(VkPhysicalDevice pd) { vkGetPhysicalDeviceFeatures2(pd, &base); }
 
   bool supported() const {
-    return f13.dynamicRendering && f13.synchronization2 && f12.descriptorIndexing && f12.runtimeDescriptorArray &&
+    return f13.dynamicRendering && f13.synchronization2 && f13.shaderDemoteToHelperInvocation && f12.descriptorIndexing && f12.runtimeDescriptorArray &&
            f12.descriptorBindingPartiallyBound && f12.descriptorBindingVariableDescriptorCount &&
            f12.descriptorBindingSampledImageUpdateAfterBind && f12.descriptorBindingStorageImageUpdateAfterBind &&
            f12.descriptorBindingStorageBufferUpdateAfterBind && f12.shaderSampledImageArrayNonUniformIndexing &&
@@ -102,6 +102,7 @@ struct RequiredFeatures {
     f12.pNext = &f13;
     f13.dynamicRendering = VK_TRUE;
     f13.synchronization2 = VK_TRUE;
+    f13.shaderDemoteToHelperInvocation = VK_TRUE;  // HLSL discard (alpha-tested hair cards); core in Vulkan 1.3
     f13.maintenance4 = keep13.maintenance4;
     base.features.samplerAnisotropy = keep_aniso;
     base.features.textureCompressionBC = keep_bc;  // desktop GPUs (Windows and Linux); RGBA fallback otherwise

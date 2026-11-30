@@ -22,6 +22,7 @@
 //   --max-stream-ms X  exit 6 if any frame's streaming work (asset manager + GPU assets) exceeded X
 //   --compare GOLDEN   with --screenshot: compare with a golden PNG (exit 4 if the mean channel
 //                      difference is over 1.5, or over 0.5% of pixels are off by more than 24)
+// Creator scene: R random character, O next outfit, L next light, H next hairstyle.
 // Controls: hold the right mouse button to look, WASD/QE to move, Shift to go faster, Esc quits.
 // Character scene: 1 light / 2 medium / 3 heavy shove, 4 shin kick, 5 random hit, R reset.
 // Exit code: 0 ok, 1 init failure, 2 validation errors reported, 3 screenshot failed, 4 golden mismatch.
@@ -310,6 +311,7 @@ int main(int argc, char** argv) {
     }
     if (kind == sandbox::SceneKind::Creator && window.input().pressed(platform::Key::O)) creator.next_outfit();
     if (kind == sandbox::SceneKind::Creator && window.input().pressed(platform::Key::L)) scene.next_light();
+    if (kind == sandbox::SceneKind::Creator && window.input().pressed(platform::Key::H)) creator.next_hair();
     if (kind == sandbox::SceneKind::Character) {
       using platform::Key;
       const platform::InputState& in = window.input();

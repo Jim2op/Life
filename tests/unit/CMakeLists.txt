@@ -85,7 +85,8 @@ target_compile_options(kiln_physics_tests PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4 
 target_compile_definitions(kiln_physics_tests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)
 add_test(NAME kiln_physics_tests COMMAND kiln_physics_tests)
 
-add_executable(kiln_character_tests main.cpp character/test_ragdoll.cpp character/test_jiggle.cpp character/test_reaction.cpp character/test_dna.cpp character/test_catalogue.cpp character/test_shape.cpp character/test_shape_mesh.cpp character/test_fit.cpp character/test_proxy.cpp character/test_skin.cpp character/test_garment.cpp)
+add_executable(kiln_character_tests main.cpp character/test_ragdoll.cpp character/test_jiggle.cpp character/test_reaction.cpp character/test_dna.cpp character/test_catalogue.cpp character/test_shape.cpp character/test_shape_mesh.cpp character/test_fit.cpp character/test_proxy.cpp character/test_skin.cpp character/test_garment.cpp
+  character/test_proxy_fit.cpp)
 find_package(yyjson CONFIG REQUIRED)
 target_link_libraries(kiln_character_tests PRIVATE kiln::character yyjson::yyjson doctest::doctest)
 target_compile_definitions(kiln_character_tests PRIVATE KILN_REPO_DIR="${CMAKE_SOURCE_DIR}")

@@ -17,4 +17,9 @@ namespace kiln::character {
 
 math::Vec3 skin_albedo(float melanin, float hemoglobin);
 
+// Hair colour (sub-plan 01 M10): eumelanin (0 platinum .. 1 black) moves along a ramp of reference
+// hair colours; pheomelanin (0 none .. 1 vivid) reddens it (ginger, auburn); `grey` is the fraction
+// of unpigmented (white) hairs. Linear-RGB albedo of a hair bundle; the hair texture adds detail.
+math::Vec3 hair_albedo(float eumelanin, float pheomelanin, float grey);
+
 }  // namespace kiln::character

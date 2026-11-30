@@ -88,7 +88,7 @@ class Scene {
   const char* shader_dir_ = ".";
   SceneKind kind_ = SceneKind::Clear;
   VkPipeline pipeline_ = VK_NULL_HANDLE;
-  core::Array<uint32_t> vs_code_, ps_code_;
+  core::Array<uint32_t> vs_code_, ps_code_, hair_ps_code_;
   rhi::Buffer vertices_, indices_, instances_, dynamic_;
   rhi::Image checker_;
   rhi::BindlessIndex checker_index_ = rhi::kInvalidBindless;
@@ -103,6 +103,7 @@ class Scene {
   rhi::Image shadow_;
   rhi::BindlessIndex shadow_index_ = rhi::kInvalidBindless;
   VkPipeline shadow_pipeline_ = VK_NULL_HANDLE;
+  VkPipeline hair_pipeline_ = VK_NULL_HANDLE, hair_blend_pipeline_ = VK_NULL_HANDLE;  // creator hair cards (M10)
   core::Array<uint32_t> shadow_vs_code_;
   math::Mat4 light_view_proj_ = math::Mat4::identity();
   LightPreset light_ = LightPreset::Studio;

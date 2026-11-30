@@ -9,6 +9,7 @@ add_library(kiln_cook STATIC
   lib/src/importers.cpp
   lib/src/driver.cpp
   lib/src/rig.cpp
+  lib/src/fit.cpp
 )
 add_library(kiln::cook ALIAS kiln_cook)
 target_include_directories(kiln_cook PUBLIC lib/include PRIVATE ${Stb_INCLUDE_DIR} ${CGLTF_INCLUDE_DIR})

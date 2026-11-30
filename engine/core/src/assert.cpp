@@ -20,7 +20,10 @@ bool default_handler(const AssertInfo& info) {
 #if defined(_WIN32)
   if (IsDebuggerPresent()) return true;
 #endif
-  std::abort();
+  // Exit without abort(): the MSVC debug runtime turns abort() into a modal "Debug Error!" dialog
+  // that blocks automated runs (and pops up on the user's screen). The log line above says why.
+  std::fflush(nullptr);
+  std::_Exit(134);
 }
 
 std::atomic<AssertHandler> g_handler{&default_handler};

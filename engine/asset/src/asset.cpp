@@ -19,6 +19,7 @@ const char* asset_type_name(AssetType t) {
     case AssetType::AnimClip: return "anim";
     case AssetType::Index: return "index";
     case AssetType::Rig: return "rig";
+    case AssetType::Fit: return "fit";
     default: return "unknown";
   }
 }
@@ -320,6 +321,24 @@ bool RigView::open(const void* data, size_t size, bool check_hash) {
     const RigSocket& rs = sockets()[s];
     if (rs.joint >= h->joint_count || rs.first_delta > nd || rs.delta_count > nd - rs.first_delta) return false;
   }
+  return true;
+}
+
+bool FitView::open(const void* data, size_t size, bool check_hash) {
+  const FitHeader* h = nullptr;
+  const unsigned char* p = nullptr;
+  if (!open_header(data, size, AssetType::Fit, kFitVersion, check_hash, h, p)) return false;
+  const size_t ps = static_cast<const FileHeader*>(data)->payload_size;
+  if (!span_ok(h->bindings, sizeof(FitBinding), ps) || h->bindings.count != h->vertex_count) return false;
+  for (int a = 0; a < 3; ++a)
+    if (h->scale_body[a][0] >= h->body_vertex_count || h->scale_body[a][1] >= h->body_vertex_count || !(h->scale_base[a] > 0.0f))
+      return false;
+  const FitBinding* b = reinterpret_cast<const FitBinding*>(p + h->bindings.offset);
+  for (uint32_t v = 0; v < h->vertex_count; ++v)
+    for (int k = 0; k < 3; ++k)
+      if (b[v].body[k] >= h->body_vertex_count) return false;
+  h_ = h;
+  payload_ = p;
   return true;
 }
 

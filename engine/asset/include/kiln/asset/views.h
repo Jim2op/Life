@@ -125,6 +125,19 @@ class RigView {
   const unsigned char* payload_ = nullptr;
 };
 
+class FitView {
+ public:
+  bool open(const void* data, size_t size, bool check_hash = true);
+  uint32_t vertex_count() const { return h_->vertex_count; }
+  uint32_t body_vertex_count() const { return h_->body_vertex_count; }
+  const FitHeader& header() const { return *h_; }
+  ArrayView<FitBinding> bindings() const { return {reinterpret_cast<const FitBinding*>(payload_ + h_->bindings.offset), h_->bindings.count}; }
+
+ private:
+  const FitHeader* h_ = nullptr;
+  const unsigned char* payload_ = nullptr;
+};
+
 class IndexView {
  public:
   bool open(const void* data, size_t size, bool check_hash = true);

@@ -13,6 +13,7 @@ enum class AssetType : uint32_t {
   AnimClip = 4,
   Index = 5,  // the cooked asset registry
   Rig = 6,    // rig landmarks: where each joint sits on the morphed body (M8 skeleton fitter)
+  Fit = 7,    // proxy fit: binds a proxy mesh (hair, brows, lashes) to the body it was made for (M10)
 };
 
 const char* asset_type_name(AssetType t);

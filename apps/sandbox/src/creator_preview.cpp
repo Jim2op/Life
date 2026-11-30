@@ -1,5 +1,6 @@
 #include "creator_preview.h"
 
+#include <kiln/character/proxy_fit.h>
 #include <kiln/character/skin_tone.h>
 #include <kiln/core/log.h>
 #include <kiln/core/string_id.h>
@@ -44,12 +45,16 @@ const char* const kIris[CreatorPreview::kIrisCount] = {
     "textures/eye_brown.ktex", "textures/eye_brownlight.ktex", "textures/eye_blue.ktex", "textures/eye_deepblue.ktex",
     "textures/eye_bluegreen.ktex", "textures/eye_green.ktex", "textures/eye_grey.ktex", "textures/eye_ice.ktex"};
 
+// Hairstyles (MakeHuman CC0 hair cards, cooked as characters/hair_<name>.kmesh/.kfit + texture).
+const char* const kHairStyles[CreatorPreview::kHairStyleCount] = {"short02", "short04", "bob02", "long01", "ponytail01", "afro01"};
+
 }  // namespace
 
 bool CreatorPreview::init(rhi::Device& device, VkPipelineLayout layout, const char* shader_dir, VkPipelineCache cache,
                           const char* cooked_dir, const char* specs_dir) {
   ZoneScopedN("CreatorPreview::init");
   device_ = &device;
+  cooked_dir_ = cooked_dir;
   if (!read(cooked_dir, "characters/mh_base.kmesh", mesh_blob_) || !read(cooked_dir, "characters/mh_base.krig", rig_blob_))
     return false;
   if (!mesh_.open(mesh_blob_.data(), mesh_blob_.size()) || !rig_.open(rig_blob_.data(), rig_blob_.size()) || !mesh_.skinned()) {
@@ -158,6 +163,7 @@ bool CreatorPreview::init(rhi::Device& device, VkPipelineLayout layout, const ch
   dual_quats_.resize(size_t{nj} * 8);
   joint_pos_.resize(nj);
   if (!load_eyes(cooked_dir)) return false;
+  fixed_parts_ = part_count_;
   character::CharacterDNA neutral;
   neutral.sex = 0.0f;
   return set_dna(neutral);
@@ -185,6 +191,7 @@ bool CreatorPreview::set_dna(const character::CharacterDNA& dna) {
   // key press, so wait for the device rather than double-buffering the rest buffer.
   vkDeviceWaitIdle(device_->device());
   skinner_.set_rest(skinned_, rest_.data());
+  if (!apply_hair()) return false;
   place_parts(joint_pos_.data());
   // Modesty clothes depend on the body: re-apply the outfit when that changes.
   if (garment_defs_.size() > 0 && (female_ != (dna_.sex >= 0.5f) || !outfit_applied_)) {
@@ -279,10 +286,105 @@ bool CreatorPreview::create_part(Part& p, const uint32_t* indices, uint32_t inde
   return true;
 }
 
+bool CreatorPreview::load_fitted(Part::Kind kind, const char* name, const char* texture) {
+  if (part_count_ >= kMaxParts) return false;
+  Part& p = parts_[part_count_];
+  char mesh_rel[160], fit_rel[160];
+  std::snprintf(mesh_rel, sizeof(mesh_rel), "characters/%s.kmesh", name);
+  std::snprintf(fit_rel, sizeof(fit_rel), "characters/%s.kfit", name);
+  if (!read(cooked_dir_, mesh_rel, p.blob) || !p.mesh.open(p.blob.data(), p.blob.size()) || !read(cooked_dir_, fit_rel, p.fit_blob) ||
+      !p.fit.open(p.fit_blob.data(), p.fit_blob.size())) {
+    KILN_LOG_WARN("creator", "%s: not cooked or invalid (re-cook data/cook_makehuman.json)", name);
+    p = Part{};
+    return true;  // the character still shows without it
+  }
+  const uint32_t nv = p.mesh.vertex_count();
+  if (p.fit.vertex_count() != nv || p.fit.body_vertex_count() != mesh_.vertex_count()) {
+    KILN_LOG_WARN("creator", "%s: fit doesn't match its mesh or the body: skipped", name);
+    p = Part{};
+    return true;
+  }
+  p.kind = kind;
+  std::snprintf(p.texture, sizeof(p.texture), "%s", texture);
+  p.material = 3;
+  p.roughness = kind == Part::Kind::Hair ? 0.35f : 0.5f;
+  p.skin.resize(nv);
+  p.rest.resize(nv);
+  p.weld.resize(nv);
+  const asset::ArrayView<asset::PackedSkin> body_skin = mesh_.skin();
+  for (uint32_t v = 0; v < nv; ++v) {
+    p.skin[v] = body_skin[character::fit_dominant_vertex(p.fit.bindings()[v])];  // moves with the skin under it
+    const Vec2 uv = p.mesh.uv(v);
+    p.rest[v] = {{0, 0, 0}, {0, 1, 0}, {uv.x, uv.y}};
+    p.weld[v] = v;
+  }
+  p.tris.resize(p.mesh.index_count());
+  for (uint32_t i = 0; i < p.mesh.index_count(); ++i) p.tris[i] = p.mesh.index(i);
+  if (!create_part(p, p.tris.data(), static_cast<uint32_t>(p.tris.size()))) return false;
+  ++part_count_;
+  return true;
+}
+
+void CreatorPreview::unload_part(uint32_t i) {
+  skinner_.destroy(parts_[i].skinned);
+  rhi::destroy_buffer(*device_, parts_[i].indices);
+  for (uint32_t k = i; k + 1 < part_count_; ++k) parts_[k] = std::move(parts_[k + 1]);
+  parts_[part_count_ - 1] = Part{};
+  --part_count_;
+}
+
+bool CreatorPreview::apply_hair() {
+  // Style from the DNA; none given = a default by sex. "none" = bald.
+  const std::string_view want = dna_.hair.style.view();
+  const char* style = want.empty() ? (dna_.sex >= 0.5f ? "bob02" : "short02") : nullptr;
+  for (const char* s : kHairStyles)
+    if (!style && want == s) style = s;
+  if (!style && want != "none") KILN_LOG_WARN("creator", "unknown hairstyle '%.*s'", static_cast<int>(want.size()), want.data());
+  const bool female = dna_.sex >= 0.5f;
+  if (part_count_ > fixed_parts_ && style == hair_loaded_ && female == brows_female_) return true;
+  // Rebuild every fitted part (the GPU may still read them: the caller waited for the device).
+  while (part_count_ > fixed_parts_) unload_part(part_count_ - 1);
+  hair_loaded_ = style;
+  brows_female_ = female;
+  if (!load_fitted(Part::Kind::Brows, dna_.sex >= 0.5f ? "brow_010" : "brow_001", dna_.sex >= 0.5f ? "textures/brow_010.ktex" : "textures/brow_001.ktex"))
+    return false;
+  if (!load_fitted(Part::Kind::Lashes, "lashes_01", "textures/lashes_01.ktex")) return false;
+  if (style) {
+    char mesh[64], tex[64];
+    std::snprintf(mesh, sizeof(mesh), "hair_%s", style);
+    std::snprintf(tex, sizeof(tex), "textures/hair_%s.ktex", style);
+    if (!load_fitted(Part::Kind::Hair, mesh, tex)) return false;
+  }
+  return true;
+}
+
+void CreatorPreview::next_hair() {
+  uint32_t at = kHairStyleCount;  // bald
+  for (uint32_t i = 0; i < kHairStyleCount; ++i)
+    if (hair_loaded_ == kHairStyles[i]) at = i;
+  const uint32_t next = (at + 1) % (kHairStyleCount + 1);
+  character::CharacterDNA d = dna_;
+  d.hair.style.set(next == kHairStyleCount ? "none" : kHairStyles[next]);
+  set_dna(d);
+}
+
 void CreatorPreview::place_parts(const Vec3* joints) {
   for (uint32_t i = 0; i < part_count_; ++i) {
     Part& p = parts_[i];
     const uint32_t nv = p.mesh.vertex_count();
+    if (p.kind != Part::Kind::Eyes) {
+      gpos_.resize(nv);
+      gnrm_.resize(nv);
+      character::fit_proxy(p.fit, positions_.data(), gpos_.data());
+      character::smooth_normals(gpos_.data(), nv, p.tris.data(), static_cast<uint32_t>(p.tris.size() / 3), p.weld.data(),
+                                gnrm_.data());
+      for (uint32_t v = 0; v < nv; ++v) {
+        p.rest[v].position[0] = gpos_[v].x, p.rest[v].position[1] = gpos_[v].y, p.rest[v].position[2] = gpos_[v].z;
+        p.rest[v].normal[0] = gnrm_[v].x, p.rest[v].normal[1] = gnrm_[v].y, p.rest[v].normal[2] = gnrm_[v].z;
+      }
+      skinner_.set_rest(p.skinned, p.rest.data());
+      continue;
+    }
     for (uint32_t v = 0; v < nv; ++v) {
       const Vec3 x = joints[p.joint[v]] + p.anchor[v];
       const Vec3 n = p.sphere_normals ? math::normalize(p.anchor[v]) : p.mesh.normal(v);
@@ -295,8 +397,14 @@ void CreatorPreview::place_parts(const Vec3* joints) {
 
 CreatorPreview::GarmentDraw CreatorPreview::part_draw(uint32_t i) const {
   const Part& p = parts_[i];
-  GarmentDraw d{p.skinned.out.address, p.indices.buffer, p.index_count, {1, 1, 1}, p.roughness,
-                kIris[dna_.eyes.iris % kIrisCount], 1.0f, "", ""};
+  Vec3 c{1, 1, 1};
+  if (p.kind != Part::Kind::Eyes) {
+    c = character::hair_albedo(dna_.hair.melanin, dna_.hair.pheomelanin, dna_.hair.grey);
+    if (p.kind == Part::Kind::Brows) c = c * 0.85f;  // brows read a little darker than the hair
+    if (p.kind == Part::Kind::Lashes) c = character::hair_albedo(std::max(dna_.hair.melanin, 0.85f), dna_.hair.pheomelanin, 0.0f);
+  }
+  GarmentDraw d{p.skinned.out.address, p.indices.buffer, p.index_count, {c.x, c.y, c.z}, p.roughness,
+                p.kind == Part::Kind::Eyes ? kIris[dna_.eyes.iris % kIrisCount] : p.texture, 1.0f, "", "", p.material};
   return d;
 }
 
@@ -424,13 +532,23 @@ void CreatorPreview::next_outfit() {
 CreatorPreview::GarmentDraw CreatorPreview::garment_draw(uint32_t i) const {
   const Worn& w = worn_[i];
   GarmentDraw d{w.skinned.out.address, w.indices.buffer, w.index_count, {w.def->color[0], w.def->color[1], w.def->color[2]},
-                w.def->roughness, w.def->texture.s, w.def->uv_scale, w.def->normal_map.s, w.def->rough_map.s};
+                w.def->roughness, w.def->texture.s, w.def->uv_scale, w.def->normal_map.s, w.def->rough_map.s, 2};
   return d;
 }
 
-uint32_t CreatorPreview::texture_count() const { return static_cast<uint32_t>(garment_defs_.size()) * 3 + kIrisCount; }
+namespace {
+const char* const kHairTextures[] = {"textures/hair_short02.ktex", "textures/hair_short04.ktex", "textures/hair_bob02.ktex",
+                                     "textures/hair_long01.ktex",  "textures/hair_ponytail01.ktex", "textures/hair_afro01.ktex",
+                                     "textures/brow_001.ktex",     "textures/brow_010.ktex",     "textures/lashes_01.ktex"};
+constexpr uint32_t kHairTextureCount = sizeof(kHairTextures) / sizeof(kHairTextures[0]);
+}  // namespace
+
+uint32_t CreatorPreview::texture_count() const {
+  return static_cast<uint32_t>(garment_defs_.size()) * 3 + kIrisCount + kHairTextureCount;
+}
 const char* CreatorPreview::texture_path(uint32_t i) const {
   const uint32_t ng = static_cast<uint32_t>(garment_defs_.size()) * 3;
+  if (i >= ng + kIrisCount) return kHairTextures[i - ng - kIrisCount];
   if (i >= ng) return kIris[i - ng];
   const character::GarmentDef& d = garment_defs_[i / 3];
   return i % 3 == 0 ? d.texture.s : i % 3 == 1 ? d.normal_map.s : d.rough_map.s;

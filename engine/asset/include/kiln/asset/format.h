@@ -144,6 +144,30 @@ struct TextureHeader {
   Span ktx2;           // the KTX2 (Basis-supercompressed) file bytes
 };
 
+// ---- Proxy fit (.kfit) ------------------------------------------------------------------------
+// Binds every vertex of a proxy mesh (hair cards, brows, lashes: MakeHuman .mhclo proxies) to the
+// body mesh it was made for, so it follows any shaped body (sub-plan 01 M10):
+//   position = sum(weight[i] * body[i]) + offset * scale,
+// where scale (per axis) = |body[a].axis - body[b].axis| / base distance (scale_body[axis] = a, b).
+// Vertex k of the fit is vertex k of the proxy's cooked .kmesh; body indices are cooked body vertices.
+inline constexpr uint32_t kFitVersion = 1;
+
+struct FitBinding {
+  uint32_t body[3];
+  float weight[3];
+  float offset[3];  // metres, on the base body
+};
+static_assert(sizeof(FitBinding) == 36);
+
+struct FitHeader {
+  uint32_t vertex_count;       // proxy vertices (= bindings.count)
+  uint32_t body_vertex_count;  // the body mesh it binds to (checked at load)
+  uint32_t scale_body[3][2];   // per axis x, y, z: two body vertices
+  float scale_base[3];         // their distance along that axis on the base body (metres)
+  uint32_t pad;
+  Span bindings;               // FitBinding
+};
+
 // ---- Rig landmarks (.krig) --------------------------------------------------------------------
 // Cooked from data/specs/skeleton_spec.json + the MakeHuman base mesh and targets (sub-plan 01 M8).
 // Every joint (and socket) position is a fixed linear combination of base-mesh vertices, so its

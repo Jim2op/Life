@@ -54,6 +54,7 @@ class CreatorPreview {
     float uv_scale;
     const char* normal_map;
     const char* rough_map;
+    uint32_t material;  // lit.ps material, or 3 for hair.ps cards (drawn in two passes)
   };
   // Every fabric texture the garment library uses (cooked paths), for the scene to stream.
   uint32_t texture_count() const;
@@ -62,11 +63,14 @@ class CreatorPreview {
   uint32_t garment_count() const { return worn_count_; }
   GarmentDraw garment_draw(uint32_t i) const;
 
-  // Rigid head parts (eyeballs; teeth and tongue later): each vertex follows one joint.
+  // Head parts: eyeballs (rigid on the eye joints) and fitted proxies (hair, brows, lashes: they
+  // follow the shaped body through their .kfit binding, M10).
   static constexpr uint32_t kMaxParts = 4;
   static constexpr uint32_t kIrisCount = 8;
+  static constexpr uint32_t kHairStyleCount = 6;
   uint32_t part_count() const { return part_count_; }
   GarmentDraw part_draw(uint32_t i) const;
+  void next_hair();  // cycles the hairstyles (and bald)
 
   VkDeviceAddress vertices() const { return skinned_.out.address; }
   VkBuffer index_buffer() const { return indices_.buffer; }
@@ -138,10 +142,24 @@ class CreatorPreview {
     float roughness = 0.5f;
     uint32_t material = 0;
     bool sphere_normals = false;  // normals from the part's centre (eyeballs: the cornea's shape)
+    // Fitted proxies (hair, brows, lashes).
+    enum class Kind : uint8_t { Eyes, Hair, Brows, Lashes } kind = Kind::Eyes;
+    core::Blob fit_blob;
+    asset::FitView fit;
+    core::Array<uint32_t> weld;  // identity (cards have no seams to weld)
+    core::Array<uint32_t> tris;  // triangle indices (for normals)
+    char texture[64] = {};
   };
   bool load_eyes(const char* cooked_dir);
+  bool load_fitted(Part::Kind kind, const char* name, const char* texture);
+  void unload_part(uint32_t i);
   bool create_part(Part& p, const uint32_t* indices, uint32_t index_count);
   void place_parts(const math::Vec3* joints);
+  bool apply_hair();  // (re)loads the hair, brows and lashes for the DNA
+  const char* cooked_dir_ = "";
+  const char* hair_loaded_ = nullptr;  // style currently loaded (nullptr = none)
+  bool brows_female_ = false;
+  uint32_t fixed_parts_ = 0;  // parts that never change (the eyes); fitted parts come after them
   Part parts_[kMaxParts];
   uint32_t part_count_ = 0;
   core::Array<math::Vec3> joint_pos_;

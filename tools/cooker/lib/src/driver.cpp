@@ -1,6 +1,7 @@
 #include <kiln/asset/format.h>
 #include <kiln/cook/driver.h>
 #include <kiln/cook/importers.h>
+#include <kiln/cook/fit.h>
 #include <kiln/cook/rig.h>
 #include <kiln/core/file.h>
 #include <kiln/core/hash.h>
@@ -145,6 +146,7 @@ struct Entry {
   std::vector<std::string> targets;  // relative paths, sorted
   std::vector<std::string> groups;   // OBJ groups to keep (empty = all)
   std::string spec, rigs_dir;        // rig entries: skeleton spec and MPFB rigs folder
+  std::string proxy, body;           // fit entries: the proxy OBJ and the body OBJ
   std::vector<std::string> extra;    // further inputs tracked for re-cooking (spec, rig files)
   uint64_t settings = 0;
 };
@@ -177,6 +179,14 @@ bool parse_manifest(const CookOptions& o, std::vector<Entry>& entries, std::stri
     yyjson_val* t;
     yyjson_arr_foreach(yyjson_obj_get(a, "targets"), i2, m2, t) e.targets.push_back(yyjson_get_str(t));
     yyjson_arr_foreach(yyjson_obj_get(a, "groups"), i2, m2, t) e.groups.push_back(yyjson_get_str(t));
+    if (const char* px = yyjson_get_str(yyjson_obj_get(a, "proxy"))) {
+      e.proxy = px;
+      e.extra.push_back(px);
+    }
+    if (const char* bd = yyjson_get_str(yyjson_obj_get(a, "body"))) {
+      e.body = bd;
+      e.extra.push_back(bd);
+    }
     if (const char* sp = yyjson_get_str(yyjson_obj_get(a, "spec"))) {
       e.spec = sp;
       e.extra.push_back(sp);
@@ -214,6 +224,7 @@ bool parse_manifest(const CookOptions& o, std::vector<Entry>& entries, std::stri
     char* text = yyjson_val_write(a, 0, &len);
     e.settings = core::hash_combine(core::xxh64(text, len, 0), (uint64_t{kCookerVersion} << 32) | asset::kMeshVersion);
     e.settings = core::hash_combine(core::hash_combine(e.settings, asset::kTextureVersion), asset::kRigVersion);
+    if (e.type == "fit") e.settings = core::hash_combine(e.settings, asset::kFitVersion);
     std::free(text);
     entries.push_back(std::move(e));
   }
@@ -283,6 +294,15 @@ bool cook_entry(const CookOptions& o, const Entry& e, uint64_t source_hash, Byte
     for (const std::string& t : e.targets) in.targets.emplace_back((fs::path(o.source_root) / t).string(), morph_name(t));
     return cook_rig(in, source_hash, out, error);
   }
+  if (e.type == "fit") {
+    FitCookInput in;
+    in.mhclo_path = src;
+    in.proxy_obj_path = (fs::path(o.source_root) / e.proxy).string();
+    in.body_obj_path = (fs::path(o.source_root) / e.body).string();
+    in.groups = e.groups;
+    in.scale = e.scale;
+    return cook_fit(in, source_hash, out, error);
+  }
   if (e.type == "texture") {
     SourceImage img;
     if (!import_image(src, img, error)) return false;
@@ -299,6 +319,7 @@ asset::AssetType type_of(const std::string& t) {
   return t == "mesh"      ? asset::AssetType::Mesh
          : t == "texture" ? asset::AssetType::Texture
          : t == "rig"     ? asset::AssetType::Rig
+         : t == "fit"     ? asset::AssetType::Fit
                           : asset::AssetType::Unknown;
 }
 
