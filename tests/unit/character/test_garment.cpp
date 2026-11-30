@@ -188,6 +188,28 @@ TEST_CASE("garment: modesty base clothes are always worn and can't be removed") 
   req[2].set("not_a_garment");
   worn_garments(f.defs, req, 3, 0.7f, wear);
   CHECK(ids() == "sports_top jeans briefs ");
+  // Garments made for one sex (user decision 2026-11-30): a male body skips female-only pieces and
+  // the other way round; unisex pieces fit everyone.
+  DnaId swim[3];
+  swim[0].set("swimsuit_full");
+  swim[1].set("swim_trunks");
+  swim[2].set("tshirt");
+  worn_garments(f.defs, swim, 3, 0.0f, wear);
+  CHECK(ids() == "briefs swim_trunks tshirt ");
+  worn_garments(f.defs, swim, 3, 1.0f, wear);
+  CHECK(ids() == "briefs sports_top swimsuit_full tshirt ");
+  for (const char* female_only : {"sports_top", "swimsuit_full", "leggings"}) {
+    const GarmentDef* d = find_garment(f.defs, female_only);
+    REQUIRE(d);
+    CHECK(d->sex == GarmentSex::Female);
+    CHECK(garment_fits(*d, 0.9f));
+    CHECK_FALSE(garment_fits(*d, 0.1f));
+  }
+  const GarmentDef* trunks = find_garment(f.defs, "swim_trunks");
+  REQUIRE(trunks);
+  CHECK(trunks->sex == GarmentSex::Male);
+  CHECK(garment_fits(*find_garment(f.defs, "jeans"), 0.0f));
+  CHECK(garment_fits(*find_garment(f.defs, "jeans"), 1.0f));
   // The swimsuit replaced the bikini (user decision 2026-11-29).
   CHECK(find_garment(f.defs, "swimsuit_full") != nullptr);
   CHECK(find_garment(f.defs, "bikini_top") == nullptr);

@@ -37,6 +37,8 @@ namespace kiln::character {
 // Base clothes every character always wears, so no character is ever shown nude (user decision
 // 2026-11-29): Always (everyone) or Female (DNA sex >= 0.5). Added under any outfit; never removable.
 enum class Modesty : uint8_t { None, Always, Female };
+// Who a garment is made for (DNA sex < 0.5 = male body, >= 0.5 = female body).
+enum class GarmentSex : uint8_t { Unisex, Female, Male };
 
 enum class GarmentSlot : uint8_t { Underwear, Base, Mid, Outer, Legwear, Socks, Shoes, Count };
 
@@ -67,6 +69,7 @@ struct GarmentDef {
   float ease = 0.0f;
   uint32_t drape = 0;
   Modesty modesty = Modesty::None;
+  GarmentSex sex = GarmentSex::Unisex;
   core::Array<GarmentRule> rules;
 };
 
@@ -99,9 +102,12 @@ bool load_garments(const char* json, size_t size, const GarmentBody& body, core:
                    const char** error = nullptr);
 const GarmentDef* find_garment(const core::Array<GarmentDef>& defs, std::string_view id);
 
-// The garments a character actually wears: the requested ones (unknown ids dropped) plus every
-// modesty garment that applies to `sex` and isn't already requested. Deterministic order: modesty
-// garments first (library order), then the requested ones.
+// Whether a garment is made for a body of this DNA sex (unisex garments fit everyone).
+bool garment_fits(const GarmentDef& def, float sex);
+
+// The garments a character actually wears: the requested ones (unknown ids and garments made for the
+// other sex dropped) plus every modesty garment that applies to `sex` and isn't already requested.
+// Deterministic order: modesty garments first (library order), then the requested ones.
 void worn_garments(const core::Array<GarmentDef>& defs, const DnaId* requested, uint32_t count, float sex,
                    core::Array<const GarmentDef*>& out);
 

@@ -463,8 +463,15 @@ bool CreatorPreview::set_outfit(const char* const* ids, uint32_t count) {
   for (uint32_t i = 0; i < count; ++i) {
     character::DnaId id;
     if (!id.set(ids[i])) continue;
-    if (!character::find_garment(garment_defs_, id.view())) KILN_LOG_WARN("creator", "unknown garment '%s'", ids[i]);
-    else requested_.push_back(id);
+    const character::GarmentDef* def = character::find_garment(garment_defs_, id.view());
+    if (!def) {
+      KILN_LOG_WARN("creator", "unknown garment '%s'", ids[i]);
+      continue;
+    }
+    // Kept even if it doesn't fit this body: it goes on if the body's sex changes.
+    if (!character::garment_fits(*def, dna_.sex))
+      KILN_LOG_INFO("creator", "'%s' is made for %s bodies: not worn", ids[i], def->sex == character::GarmentSex::Female ? "female" : "male");
+    requested_.push_back(id);
   }
   return apply_outfit();
 }
@@ -516,7 +523,7 @@ bool CreatorPreview::apply_outfit() {
 void CreatorPreview::next_outfit() {
   static const char* const kOutfits[][6] = {
       {"tshirt", "jeans", "socks", "sneakers", nullptr, nullptr},
-      {"swimsuit_full", nullptr, nullptr, nullptr, nullptr, nullptr},
+      {"swimsuit_full", "swim_trunks", nullptr, nullptr, nullptr, nullptr},  // each body wears its own
       {"tank_top", "shorts", "sneakers", nullptr, nullptr, nullptr},
       {"briefs", "longsleeve", "leggings", "socks", nullptr, nullptr},
       {"briefs", "tshirt", "hoodie", "vest", "jeans", "sneakers"},

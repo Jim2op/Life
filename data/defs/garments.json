@@ -1,5 +1,5 @@
 {
- "about": "Procedural garments (engine/character/garment.h): generated in code from the body mesh by these coverage rules. Our own CC0 data. Fabric textures: ambientCG CC0 (tools/scripts/fetch_fabrics.py), tinted by `color`. \"modesty\": base clothes every character always wears under any outfit (\"always\", or \"female\" for DNA sex >= 0.5); they can't be removed.",
+ "about": "Procedural garments (engine/character/garment.h): generated in code from the body mesh by these coverage rules. Our own CC0 data. Fabric textures: ambientCG CC0 (tools/scripts/fetch_fabrics.py), tinted by `color`. \"modesty\": base clothes every character always wears under any outfit (\"always\", or \"female\" for DNA sex >= 0.5); they can't be removed. \"sex\": who a garment is made for: \"female\" (DNA sex >= 0.5), \"male\" (< 0.5) or \"unisex\" (the default); requested garments for the other sex are not worn.",
  "garments": [
   {
    "id": "briefs",
@@ -40,6 +40,7 @@
    "id": "sports_top",
    "name": "Sports top",
    "slot": "underwear",
+   "sex": "female",
    "layer": 1,
    "thickness": 0.0015,
    "modesty": "female",
@@ -92,6 +93,7 @@
    "id": "swimsuit_full",
    "name": "Full-body swimsuit",
    "slot": "base",
+   "sex": "female",
    "layer": 2,
    "thickness": 0.002,
    "color": [
@@ -441,6 +443,41 @@
    "rough_map": "textures/fabric_denim_rough.ktex"
   },
   {
+   "id": "swim_trunks",
+   "name": "Swim trunks",
+   "slot": "legwear",
+   "sex": "male",
+   "layer": 2,
+   "thickness": 0.0012,
+   "color": [
+    0.05,
+    0.09,
+    0.22
+   ],
+   "roughness": 0.6,
+   "cover": [
+    {
+     "joint": "pelvis",
+     "y_from": -1.0,
+     "y_to": 0.07
+    },
+    {
+     "joint": "thigh_l",
+     "to": 0.25
+    },
+    {
+     "joint": "thigh_r",
+     "to": 0.25
+    }
+   ],
+   "texture": "textures/fabric_polyester.ktex",
+   "uv_scale": 12,
+   "ease": 0.006,
+   "drape": 6,
+   "normal_map": "textures/fabric_polyester_normal.ktex",
+   "rough_map": "textures/fabric_polyester_rough.ktex"
+  },
+  {
    "id": "jeans",
    "name": "Jeans",
    "slot": "legwear",
@@ -484,6 +521,7 @@
    "id": "leggings",
    "name": "Leggings",
    "slot": "legwear",
+   "sex": "female",
    "layer": 1,
    "thickness": 0.0012,
    "color": [

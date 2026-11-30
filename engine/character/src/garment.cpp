@@ -148,6 +148,15 @@ bool load_garments(const char* json, size_t size, const GarmentBody& body, core:
     d.uv_scale = num(g, "uv_scale", 1.0f);
     d.ease = num(g, "ease", 0.0f);
     d.drape = static_cast<uint32_t>(num(g, "drape", 0.0f));
+    if (const char* sx = yyjson_get_str(yyjson_obj_get(g, "sex"))) {
+      const std::string_view sv(sx);
+      if (sv == "female") d.sex = GarmentSex::Female;
+      else if (sv == "male") d.sex = GarmentSex::Male;
+      else if (sv != "unisex") {
+        why = "garment: sex must be \"female\", \"male\" or \"unisex\"";
+        break;
+      }
+    }
     if (const char* m = yyjson_get_str(yyjson_obj_get(g, "modesty"))) {
       const std::string_view mv(m);
       if (mv == "always") d.modesty = Modesty::Always;
@@ -216,6 +225,10 @@ const GarmentDef* find_garment(const core::Array<GarmentDef>& defs, std::string_
   return nullptr;
 }
 
+bool garment_fits(const GarmentDef& def, float sex) {
+  return def.sex == GarmentSex::Unisex || (def.sex == GarmentSex::Female) == (sex >= 0.5f);
+}
+
 void worn_garments(const core::Array<GarmentDef>& defs, const DnaId* requested, uint32_t count, float sex,
                    core::Array<const GarmentDef*>& out) {
   out.clear();
@@ -229,7 +242,7 @@ void worn_garments(const core::Array<GarmentDef>& defs, const DnaId* requested, 
     if (applies && !requested_has(d.id.view())) out.push_back(&d);
   }
   for (uint32_t i = 0; i < count; ++i)
-    if (const GarmentDef* d = find_garment(defs, requested[i].view())) out.push_back(d);
+    if (const GarmentDef* d = find_garment(defs, requested[i].view()); d && garment_fits(*d, sex)) out.push_back(d);
 }
 
 bool build_garment(const GarmentDef& def, const GarmentBody& body, GarmentMesh& out) {

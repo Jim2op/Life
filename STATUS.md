@@ -125,6 +125,13 @@ Started 2026-11-29. Done so far:
 
 Still to do in M9 (after the review): contact shadows, a proper eye shader (transparent cornea with refraction, limbal ring), transmission (ears/nose), skin overlays compositor (freckles, moles, scars, tattoos, makeup, ageing), wrinkle maps (wait for the FACS rig in the photoreal upgrade), TAA, golden-image tests of the review shots. **Honest notes:** at melanin 1 the studio shot reads medium-deep brown, not the deepest skin tones (the model's deep albedo is red 0.18, and the studio exposure suits lighter skin); brown irises look reddish (the MakeHuman texture).
 
+## Garments by sex (2026-11-30, user request)
+
+- `garments.json` entries take `"sex"`: `"female"` (DNA sex >= 0.5), `"male"` or `"unisex"` (default). `character::garment_fits()`; `worn_garments()` drops requested garments made for the other sex (the creator keeps them requested, so they go on if the body changes, and logs why they're not worn).
+- Female only: sports top, full swimsuit, leggings. Male only: **swim trunks** (new, procedural, polyester). Everything else unisex.
+- The creator's swim preset asks for both swimsuit and trunks: each body wears its own.
+- Tests: male/female/unisex selection in `test_garment.cpp`; the trunks build a closed shell like every garment. Known: the trunks' waistband shows the same ragged triangle-edge hem as the other garments (M11 "clean clipped hems", still to do).
+
 ## M10: Hair (in progress, model part)
 
 Started 2026-11-30 (user: "M10 hair"). Done so far:
