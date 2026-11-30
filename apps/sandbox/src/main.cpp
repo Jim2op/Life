@@ -1,10 +1,11 @@
-// Sandbox: the engine test bed.
+﻿// Sandbox: the engine test bed.
 //   --frames N         run N frames then exit (0 or absent = run until the window closes)
 //   --hidden           do not show the window (automated runs)
 //   --screenshot PATH  write the last frame to a PNG
 //   --resize-at N      resize the window to 960x540 at frame N (swapchain recreate test)
 //   --no-validation    skip the Vulkan validation layer even in debug
-//   --camera NAME      start from a camera preset (default, face, body, profile, top)
+//   --sex N            creator: body sex 0..100 (0 male, 100 female)
+//   --camera NAME      start from a camera preset (default, face, body, profile, top; creator: torso, back, hips)
 //   --size WxH         window size (default 1280x720)
 //   --gpu-time         print the GPU frame time (timestamp queries; average and worst after warm-up)
 //   --no-ui            creator scene: no dev GUI (also off with --screenshot unless --ui is given)
@@ -36,6 +37,7 @@
 #include <kiln/rhi/gpu_timer.h>
 #include <kiln/platform/window.h>
 #include <kiln/render/camera.h>
+#include <algorithm>
 #include <kiln/character/dna.h>
 #include <kiln/core/file.h>
 #include <kiln/render/frame_graph.h>
@@ -224,6 +226,11 @@ int main(int argc, char** argv) {
     } else if (cl.has("--dna-seed")) {
       creator.randomize(static_cast<uint64_t>(cl.value_int("--dna-seed", 1)));
     }
+    if (cl.has("--sex")) {  // --sex 0..1 overrides the body's sex (review shots of female-only garments)
+      character::CharacterDNA d = creator.dna();
+      d.sex = std::clamp(static_cast<float>(cl.value_int("--sex", 0)) / 100.0f, 0.0f, 1.0f);
+      creator.set_dna(d);
+    }
     // --outfit tshirt,jeans,sneakers (ids from data/defs/garments.json)
     const std::string outfit(cl.value("--outfit", ""));
     if (!outfit.empty()) {
@@ -269,7 +276,8 @@ int main(int argc, char** argv) {
 
   render::Camera camera;
   const std::string_view preset = cl.value("--camera", "default");
-  if (!render::camera_preset(preset, camera)) {
+  const bool creator_close = preset == "torso" || preset == "back" || preset == "hips";  // creator-only close-ups
+  if (!creator_close && !render::camera_preset(preset, camera)) {
     KILN_LOG_WARN("sandbox", "unknown camera preset '%.*s', using default", static_cast<int>(preset.size()), preset.data());
     render::camera_preset("default", camera);
   }
@@ -279,6 +287,13 @@ int main(int argc, char** argv) {
     const math::Vec3 eyes = creator.eye_centre() + math::Vec3{0.0f, creator.floor_offset(), 0.0f};
     const math::Vec3 target = eyes - math::Vec3{0.0f, 0.035f, 0.0f};
     camera.position = target + (preset == "face" ? math::Vec3{0.0f, 0.02f, 0.62f} : math::Vec3{0.62f, 0.02f, 0.06f});
+    camera.look_at(target);
+  }
+  if (kind == sandbox::SceneKind::Creator && creator_close) {
+    // Garment close-ups: chest (torso / back) or hips, front or back, ~1 m away.
+    const math::Vec3 eyes = creator.eye_centre() + math::Vec3{0.0f, creator.floor_offset(), 0.0f};
+    const math::Vec3 target = eyes - math::Vec3{0.0f, preset == "hips" ? 0.72f : 0.36f, 0.0f};
+    camera.position = target + math::Vec3{0.0f, 0.05f, preset == "back" ? -0.95f : 0.95f};
     camera.look_at(target);
   }
 

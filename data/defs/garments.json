@@ -15,9 +15,17 @@
    "roughness": 0.8,
    "cover": [
     {
+     "band": {
+      "joint": "pelvis",
+      "y_from": -0.08,
+      "y_to": 0.05,
+      "x_max": 0.19
+     }
+    },
+    {
      "joint": "pelvis",
      "y_from": -1.0,
-     "y_to": 0.05
+     "y_to": 0.01
     },
     {
      "joint": "thigh_l",
@@ -91,7 +99,9 @@
   },
   {
    "id": "bikini_top",
-   "replaces": ["sports_top"],
+   "replaces": [
+    "sports_top"
+   ],
    "name": "String bikini top",
    "slot": "underwear",
    "sex": "female",
@@ -174,7 +184,9 @@
   },
   {
    "id": "bralette",
-   "replaces": ["sports_top"],
+   "replaces": [
+    "sports_top"
+   ],
    "name": "Bralette",
    "slot": "underwear",
    "sex": "female",
@@ -308,7 +320,9 @@
   },
   {
    "id": "thong",
-   "replaces": ["briefs"],
+   "replaces": [
+    "briefs"
+   ],
    "name": "Thong swim brief",
    "slot": "underwear",
    "sex": "female",
@@ -419,7 +433,10 @@
   },
   {
    "id": "swimsuit_full",
-   "replaces": ["briefs", "sports_top"],
+   "replaces": [
+    "briefs",
+    "sports_top"
+   ],
    "name": "Full-body swimsuit",
    "slot": "base",
    "sex": "female",
@@ -657,6 +674,14 @@
    "roughness": 0.9,
    "cover": [
     {
+     "band": {
+      "joint": "pelvis",
+      "y_from": -0.02,
+      "y_to": 0.3,
+      "x_max": 0.19
+     }
+    },
+    {
      "joint": "pelvis",
      "y_from": -0.02
     },
@@ -708,6 +733,14 @@
    ],
    "roughness": 0.9,
    "cover": [
+    {
+     "band": {
+      "joint": "pelvis",
+      "y_from": -0.02,
+      "y_to": 0.3,
+      "x_max": 0.19
+     }
+    },
     {
      "joint": "pelvis",
      "y_from": -0.02
@@ -767,6 +800,14 @@
    "roughness": 0.9,
    "cover": [
     {
+     "band": {
+      "joint": "pelvis",
+      "y_from": -0.02,
+      "y_to": 0.3,
+      "x_max": 0.19
+     }
+    },
+    {
      "joint": "pelvis",
      "y_from": -0.02
     },
@@ -824,6 +865,14 @@
    ],
    "roughness": 0.95,
    "cover": [
+    {
+     "band": {
+      "joint": "pelvis",
+      "y_from": -0.05,
+      "y_to": 0.3,
+      "x_max": 0.19
+     }
+    },
     {
      "joint": "pelvis",
      "y_from": -0.05
@@ -883,6 +932,14 @@
    "roughness": 0.6,
    "cover": [
     {
+     "band": {
+      "joint": "pelvis",
+      "y_from": 0.0,
+      "y_to": 0.3,
+      "x_max": 0.19
+     }
+    },
+    {
      "joint": "pelvis",
      "y_from": 0.0
     },
@@ -918,9 +975,17 @@
    "roughness": 0.85,
    "cover": [
     {
+     "band": {
+      "joint": "pelvis",
+      "y_from": -0.08,
+      "y_to": 0.07,
+      "x_max": 0.19
+     }
+    },
+    {
      "joint": "pelvis",
      "y_from": -1.0,
-     "y_to": 0.07
+     "y_to": 0.03
     },
     {
      "joint": "thigh_l",
@@ -940,7 +1005,9 @@
   },
   {
    "id": "swim_trunks",
-   "replaces": ["briefs"],
+   "replaces": [
+    "briefs"
+   ],
    "name": "Swim trunks",
    "slot": "legwear",
    "sex": "male",
@@ -954,9 +1021,17 @@
    "roughness": 0.6,
    "cover": [
     {
+     "band": {
+      "joint": "pelvis",
+      "y_from": -0.08,
+      "y_to": 0.07,
+      "x_max": 0.19
+     }
+    },
+    {
      "joint": "pelvis",
      "y_from": -1.0,
-     "y_to": 0.07
+     "y_to": 0.03
     },
     {
      "joint": "thigh_l",
@@ -988,9 +1063,17 @@
    "roughness": 0.85,
    "cover": [
     {
+     "band": {
+      "joint": "pelvis",
+      "y_from": -0.08,
+      "y_to": 0.07,
+      "x_max": 0.19
+     }
+    },
+    {
      "joint": "pelvis",
      "y_from": -1.0,
-     "y_to": 0.07
+     "y_to": 0.03
     },
     {
      "joint": "thigh_l"
@@ -1029,6 +1112,14 @@
    "cover": [
     {
      "band": {
+      "joint": "pelvis",
+      "y_from": -0.08,
+      "y_to": 0.07,
+      "x_max": 0.19
+     }
+    },
+    {
+     "band": {
       "y_from": 0.0,
       "y_to": 0.2,
       "x_max": 0.2
@@ -1037,7 +1128,7 @@
     {
      "joint": "pelvis",
      "y_from": -1.0,
-     "y_to": 0.07
+     "y_to": 0.03
     },
     {
      "joint": "thigh_l",
@@ -1070,9 +1161,10 @@
    "cover": [
     {
      "band": {
-      "y_from": 0.168,
-      "y_to": 0.198,
-      "x_max": 0.2
+      "joint": "pelvis",
+      "y_from": 0.035,
+      "y_to": 0.065,
+      "x_max": 0.19
      }
     }
    ],
@@ -1093,9 +1185,17 @@
    "roughness": 0.85,
    "cover": [
     {
+     "band": {
+      "joint": "pelvis",
+      "y_from": -0.08,
+      "y_to": 0.07,
+      "x_max": 0.19
+     }
+    },
+    {
      "joint": "pelvis",
      "y_from": -1.0,
-     "y_to": 0.07
+     "y_to": 0.03
     },
     {
      "joint": "thigh_l"
@@ -1134,9 +1234,17 @@
    "roughness": 0.45,
    "cover": [
     {
+     "band": {
+      "joint": "pelvis",
+      "y_from": -0.08,
+      "y_to": 0.09,
+      "x_max": 0.19
+     }
+    },
+    {
      "joint": "pelvis",
      "y_from": -1.0,
-     "y_to": 0.09
+     "y_to": 0.05
     },
     {
      "joint": "thigh_l"

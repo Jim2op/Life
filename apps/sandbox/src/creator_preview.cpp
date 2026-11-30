@@ -439,12 +439,18 @@ CreatorPreview::GarmentDraw CreatorPreview::part_draw(uint32_t i) const {
 }
 
 void CreatorPreview::refit_garments() {
-  for (uint32_t g = 0; g < worn_count_; ++g) {
-    Worn& w = worn_[g];
+  // Inner layers first, so each garment rides on the ones under it.
+  uint32_t order[kMaxGarments];
+  for (uint32_t g = 0; g < worn_count_; ++g) order[g] = g;
+  std::stable_sort(order, order + worn_count_, [&](uint32_t a, uint32_t b) { return worn_[a].def->layer < worn_[b].def->layer; });
+  floor_.resize(positions_.size());
+  for (float& f : floor_) f = 0.0f;
+  for (uint32_t oi = 0; oi < worn_count_; ++oi) {
+    Worn& w = worn_[order[oi]];
     const size_t n = w.mesh.source.size();
     gpos_.resize(n);
     gnrm_.resize(n);
-    character::fit_garment(w.mesh, positions_.data(), normals_.data(), gpos_.data(), gnrm_.data());
+    character::fit_garment(w.mesh, positions_.data(), normals_.data(), gpos_.data(), gnrm_.data(), floor_.data());
     for (size_t i = 0; i < n; ++i) {
       w.rest[i].position[0] = gpos_[i].x, w.rest[i].position[1] = gpos_[i].y, w.rest[i].position[2] = gpos_[i].z;
       w.rest[i].normal[0] = gnrm_[i].x, w.rest[i].normal[1] = gnrm_[i].y, w.rest[i].normal[2] = gnrm_[i].z;

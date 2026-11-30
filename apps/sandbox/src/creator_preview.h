@@ -144,6 +144,7 @@ class CreatorPreview {
   bool apply_outfit();
   core::Array<math::Vec3> normals_;
   core::Array<math::Vec3> gpos_, gnrm_;
+  core::Array<float> floor_;  // per body vertex: how far the garments fitted so far reach (layering)
   float floor_offset_ = 0, height_ = 0;
   int32_t neck_ = -1, spine_ = -1, upperarm_l_ = -1, upperarm_r_ = -1, head_ = -1;
 

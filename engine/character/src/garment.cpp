@@ -1,4 +1,4 @@
-#include <kiln/character/garment.h>
+﻿#include <kiln/character/garment.h>
 #include <kiln/core/string_id.h>
 
 #include <tracy/Tracy.hpp>
@@ -148,8 +148,19 @@ float GarmentBody::field_at(const GarmentDef& def, const GarmentRule& r, const V
       return std::min(polygon_distance(def.poly.data() + r.first, r.count, {p.x, p.y}), facing);
     }
     case GarmentRule::Kind::Strip: {
+      // Distance to the centre line's segments, measured in the surface's tangent plane (the line may
+      // sit a little above or below the skin; that must not narrow the strap).
       float best = 1e9f;
-      for (uint32_t i = 0; i < r.count; ++i) best = std::min(best, math::length_sq(def.samples[r.first + i] - p));
+      for (uint32_t i = 0; i + 1 < r.count; ++i) {
+        const Vec3 a = def.samples[r.first + i], ab = def.samples[r.first + i + 1] - a;
+        const float t = std::clamp(math::dot(p - a, ab) / std::max(math::dot(ab, ab), 1e-12f), 0.0f, 1.0f);
+        // Up to 1 cm off the surface along its normal is forgiven; beyond that it counts (so the
+        // arm or the other side of the body never picks up a strap).
+        const Vec3 d = p - (a + ab * t);
+        const float dn = math::dot(d, n), off = std::max(std::fabs(dn) - 0.01f, 0.0f);
+        best = std::min(best, math::length_sq(d - n * dn) + off * off);
+      }
+      if (r.count == 1) best = math::length_sq(p - def.samples[r.first]);
       return r.width * 0.5f - std::sqrt(best);
     }
   }
@@ -295,6 +306,15 @@ bool load_garments(const char* json, size_t size, const GarmentBody& body, core:
         rule.lo = num(band, "y_from", -1e9f);
         rule.hi = num(band, "y_to", 1e9f);
         rule.x_max = num(band, "x_max", 1e9f);
+        if (const char* bj = yyjson_get_str(yyjson_obj_get(band, "joint"))) {  // heights relative to a joint
+          const int32_t j = body.joint(bj);
+          if (j < 0) {
+            why = "garment: a band names an unknown joint";
+            break;
+          }
+          rule.lo += body.joint_rest_y(static_cast<uint32_t>(j));
+          rule.hi += body.joint_rest_y(static_cast<uint32_t>(j));
+        }
         d.rules.push_back(rule);
         continue;
       }
@@ -345,6 +365,16 @@ bool load_garments(const char* json, size_t size, const GarmentBody& body, core:
               d.samples.push_back(body.project_to_surface(anchors[k] + (anchors[k + 1] - anchors[k]) * (static_cast<float>(s) / steps)));
           }
           d.samples.push_back(anchors.back());
+          // Projection onto the nearest vertex's tangent plane jumps a little from vertex to vertex:
+          // smooth the centre line (ends fixed) so straps and strings run as clean curves.
+          for (int pass = 0; pass < 6; ++pass) {
+            Vec3 prev = d.samples[rule.first];
+            for (size_t k = rule.first + 1; k + 1 < d.samples.size(); ++k) {
+              const Vec3 cur = d.samples[k];
+              d.samples[k] = (prev + cur * 2.0f + d.samples[k + 1]) * 0.25f;
+              prev = cur;
+            }
+          }
           rule.count = static_cast<uint32_t>(d.samples.size()) - rule.first;
           d.rules.push_back(rule);
         }
@@ -657,7 +687,7 @@ bool build_garment(const GarmentDef& def, const GarmentBody& body, GarmentMesh& 
   return true;
 }
 
-void fit_garment(const GarmentMesh& g, const Vec3* bp, const Vec3* bn, Vec3* op, Vec3* on) {
+void fit_garment(const GarmentMesh& g, const Vec3* bp, const Vec3* bn, Vec3* op, Vec3* on, float* layer_floor) {
   ZoneScopedN("fit_garment");
   const uint32_t nc = static_cast<uint32_t>(g.canon_anchor.size());
   core::Array<Vec3> cp, tmp, cn, ap, an;
@@ -678,6 +708,18 @@ void fit_garment(const GarmentMesh& g, const Vec3* bp, const Vec3* bn, Vec3* op,
   // 2. Drape: Taubin smoothing (a shrink step and an inflate step per pass, so the garment keeps its
   //    size) lets the fabric span hollows. 3. Keep it off the skin: never closer than the minimum
   //    offset, never further than a few times its ease (so open edges don't balloon).
+  // Lowest lift per canonical vertex: the offset, or just above the garments under it.
+  core::Array<float> lo;
+  lo.resize(nc);
+  for (uint32_t c = 0; c < nc; ++c) {
+    lo[c] = g.offset;
+    if (!layer_floor) continue;
+    const uint32_t i = g.canon_anchor[c];
+    const float w0 = 1.0f - g.bu[i] - g.bv[i];
+    const float under = layer_floor[g.source[i]] * w0 + layer_floor[g.source_b[i]] * g.bu[i] + layer_floor[g.source_c[i]] * g.bv[i];
+    if (under > 0.0f) lo[c] = std::max(lo[c], under + 2.0f * kLayerGap);  // 2 gaps: drape slides vertices sideways a little
+  }
+  for (uint32_t c = 0; c < nc; ++c) cp[c] = ap[c] + an[c] * std::max(lift, lo[c]);
   const float max_lift = g.offset + 3.0f * g.ease + 0.002f;
   auto pass = [&](float k) {
     for (uint32_t c = 0; c < nc; ++c) {
@@ -696,8 +738,8 @@ void fit_garment(const GarmentMesh& g, const Vec3* bp, const Vec3* bn, Vec3* op,
   auto constrain = [&]() {
     for (uint32_t c = 0; c < nc; ++c) {
       const float d = math::dot(cp[c] - ap[c], an[c]);
-      if (d < g.offset) cp[c] += an[c] * (g.offset - d);
-      else if (d > max_lift) cp[c] -= an[c] * (d - max_lift);
+      if (d < lo[c]) cp[c] += an[c] * (lo[c] - d);
+      else if (d > std::max(max_lift, lo[c])) cp[c] -= an[c] * (d - std::max(max_lift, lo[c]));
     }
   };
   for (uint32_t it = 0; it < g.drape; ++it) {
@@ -706,6 +748,15 @@ void fit_garment(const GarmentMesh& g, const Vec3* bp, const Vec3* bn, Vec3* op,
     constrain();
   }
   constrain();
+  if (layer_floor)
+    for (uint32_t c = 0; c < nc; ++c) {
+      const uint32_t i = g.canon_anchor[c];
+      const float d = math::dot(cp[c] - ap[c], an[c]);
+      const float w[3] = {1.0f - g.bu[i] - g.bv[i], g.bu[i], g.bv[i]};
+      const uint32_t v[3] = {g.source[i], g.source_b[i], g.source_c[i]};
+      for (int k = 0; k < 3; ++k)
+        if (w[k] > 0.0f) layer_floor[v[k]] = std::max(layer_floor[v[k]], d);
+    }
   // 4. Normals of the draped surface (area-weighted over the shell triangles, on canonical ids).
   for (Vec3& n : cn) n = Vec3{0, 0, 0};
   for (size_t t = 0; t < g.shell_triangles; ++t) {

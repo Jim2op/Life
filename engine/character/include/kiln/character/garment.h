@@ -27,7 +27,9 @@
 // Shape rules, in base-body metres (the base mesh's rest pose; they follow any shaped body because
 // the garment is cut on the body's topology), for straps, strings, cups and bands:
 //   {"band": {"y_from": 0.32, "y_to": 0.335, "x_max": 0.2}}   a ring around the body between two
-//        heights (|x| <= x_max keeps the arms out)
+//        heights (|x| <= x_max keeps the arms out); "joint": "pelvis" makes the heights relative to
+//        that joint's rest height. Waistbands and hems use these: a bone rule's edge follows the
+//        skin-weight boundary between bones, which is jagged.
 //   {"region": {"view": "front", "poly": [[x, y], ...]}}       the body surface seen from the front
 //        (or "back") inside a polygon
 //   {"strip": {"width": 0.01, "points": [{"x": .., "y": .., "face": "front"}, ...]}}  a strap along a
@@ -117,6 +119,7 @@ class GarmentBody {
   math::Vec3 base_position(uint32_t v) const { return pos_[v]; }
   math::Vec3 base_normal(uint32_t v) const { return nrm_[v]; }
   int32_t joint(std::string_view name) const;
+  float joint_rest_y(uint32_t j) const { return joint_y_[j]; }
   uint32_t weld(uint32_t vertex) const { return weld_[vertex]; }  // seam copies -> one canonical vertex
 
  private:
@@ -192,7 +195,11 @@ inline constexpr float kLayerGap = 0.003f;
 
 // Fitted positions/normals for one character: body positions and smooth normals of the shaped body.
 void fit_garment(const GarmentMesh& garment, const math::Vec3* body_positions, const math::Vec3* body_normals,
-                 math::Vec3* out_positions, math::Vec3* out_normals);
+                 math::Vec3* out_positions, math::Vec3* out_normals, float* layer_floor = nullptr);
+// `layer_floor` (optional, one float per body vertex, start at 0): how far above the skin the garments
+// fitted so far reach. A garment fitted with it stays at least kLayerGap above them (a belt rides on
+// high-waist shorts instead of sinking into them), then raises it by its own surface. Fit garments in
+// layer order (inner first).
 
 // Which body triangles stay visible under a set of worn garments (1 = draw). And for each garment,
 // which of its own triangles stay visible under the garments above it (outer layers hide the inner

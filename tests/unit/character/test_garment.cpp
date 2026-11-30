@@ -172,6 +172,46 @@ TEST_CASE("garment: fitted garments sit outside the shaped skin by their offset,
   CHECK(std::memcmp(m.indices.data(), m2.indices.data(), m.indices.size() * 4) == 0);
 }
 
+TEST_CASE("garment: a belt rides on high-waist shorts (layer floor), not inside them") {
+  Fixture& f = fx();
+  if (!f.ok) return;
+  const uint32_t nv = f.body.vertex_count();
+  std::vector<Vec3> p(nv), n(nv);
+  std::vector<uint32_t> weld(nv);
+  for (uint32_t v = 0; v < nv; ++v) {
+    p[v] = f.mesh.position(v);
+    weld[v] = f.body.weld(v);
+  }
+  smooth_normals(p.data(), nv, f.body.triangles(), f.body.triangle_count(), weld.data(), n.data());
+  std::vector<float> floor(nv, 0.0f);
+  const GarmentDef* shorts = find_garment(f.defs, "shorts_highwaist");
+  const GarmentDef* belt = find_garment(f.defs, "belt");
+  REQUIRE(shorts);
+  REQUIRE(belt);
+  GarmentMesh sm, bm;
+  REQUIRE(build_garment(*shorts, f.body, sm));
+  REQUIRE(build_garment(*belt, f.body, bm));
+  std::vector<Vec3> sp(sm.source.size()), sn(sm.source.size()), bp(bm.source.size()), bn(bm.source.size());
+  fit_garment(sm, p.data(), n.data(), sp.data(), sn.data(), floor.data());
+  const std::vector<float> under = floor;
+  fit_garment(bm, p.data(), n.data(), bp.data(), bn.data(), floor.data());
+  // Every belt shell vertex over the shorts stands at least a layer gap above them.
+  uint32_t checked = 0, below = 0;
+  for (size_t i = 0; i < bm.source.size(); ++i) {
+    if (bm.canon[i] == GarmentMesh::kHem) continue;
+    const float w0 = 1.0f - bm.bu[i] - bm.bv[i];
+    const float u = under[bm.source[i]] * w0 + under[bm.source_b[i]] * bm.bu[i] + under[bm.source_c[i]] * bm.bv[i];
+    if (under[bm.source[i]] <= 0.0f || under[bm.source_b[i]] <= 0.0f || under[bm.source_c[i]] <= 0.0f) continue;
+    ++checked;
+    const Vec3 a = bm.anchor(static_cast<uint32_t>(i), p.data());
+    const Vec3 an = math::normalize(bm.anchor(static_cast<uint32_t>(i), n.data()));
+    if (math::dot(bp[i] - a, an) < u + kLayerGap - 1e-4f) ++below;
+  }
+  MESSAGE("belt vertices over the shorts: " << checked << ", below them: " << below);
+  CHECK(checked > 100);
+  CHECK(below == 0);
+}
+
 TEST_CASE("garment: modesty base clothes are always worn and can't be removed") {
   Fixture& f = fx();
   if (!f.ok) return;
