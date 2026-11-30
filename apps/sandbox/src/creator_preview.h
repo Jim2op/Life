@@ -71,6 +71,17 @@ class CreatorPreview {
   uint32_t part_count() const { return part_count_; }
   GarmentDraw part_draw(uint32_t i) const;
   void next_hair();  // cycles the hairstyles (and bald)
+  static const char* hair_style(uint32_t i);  // i < kHairStyleCount
+  void set_hair_style(const char* style);     // a style name, or "none" (bald)
+  const char* hair_loaded() const { return hair_loaded_; }
+
+  // Dev panel access (sandbox GUI): the garment library and the current request.
+  const core::Array<character::GarmentDef>& garment_library() const { return garment_defs_; }
+  bool requested(std::string_view id) const;
+  void toggle_garment(std::string_view id);  // adds or removes it from the requested outfit
+  // Colour-only DNA fields (skin tone, eyes, hair colour) are read every frame: edit them in place
+  // without rebuilding the body.
+  character::CharacterDNA& appearance() { return dna_; }
 
   VkDeviceAddress vertices() const { return skinned_.out.address; }
   VkBuffer index_buffer() const { return indices_.buffer; }

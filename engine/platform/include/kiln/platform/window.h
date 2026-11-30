@@ -45,6 +45,13 @@ class Window {
   bool minimized() const { return width_ == 0 || height_ == 0; }
 
   const InputState& input() const { return input_; }
+  // Dev UI support: every OS event (an SDL_Event*) goes to `hook` first; nullptr removes it.
+  using EventHook = void (*)(const void* sdl_event, void* user);
+  void set_event_hook(EventHook hook, void* user) {
+    hook_ = hook;
+    hook_user_ = user;
+  }
+  SDL_Window* native() const { return window_; }
   // Hides the cursor and reports raw mouse motion (for camera look while a button is held).
   void set_relative_mouse(bool enabled);
   uint32_t width() const { return width_; }
@@ -56,6 +63,8 @@ class Window {
   uint32_t height_ = 0;
   InputState input_;
   bool relative_mouse_ = false;
+  EventHook hook_ = nullptr;
+  void* hook_user_ = nullptr;
 };
 
 }  // namespace kiln::platform

@@ -7,6 +7,7 @@
 //   --camera NAME      start from a camera preset (default, face, body, profile, top)
 //   --size WxH         window size (default 1280x720)
 //   --gpu-time         print the GPU frame time (timestamp queries; average and worst after warm-up)
+//   --no-ui            creator scene: no dev GUI (also off with --screenshot unless --ui is given)
 //   --still            creator scene: no idle motion (review shots)
 //   --scene NAME       clear, triangle, pbr, character (default pbr; see scenes.h)
 //   --demo-script [kick]  character scene: play the fixed shove sequence (or the kick only)
@@ -47,6 +48,8 @@
 #include <kiln/rhi/pipeline.h>
 #include <kiln/rhi/swapchain.h>
 
+#include "creator_panel.h"
+#include "dev_ui.h"
 #include "scenes.h"
 
 #include <tracy/Tracy.hpp>
@@ -62,7 +65,7 @@ using namespace kiln;
 namespace {
 
 void scene_pass(VkCommandBuffer cmd, VkImageView view, VkImageView depth, VkExtent2D extent, const sandbox::Scene& scene,
-                const render::Camera& camera) {
+                const render::Camera& camera, const sandbox::DevUi* ui, uint64_t ui_frame) {
   VkRenderingAttachmentInfo color{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
   color.imageView = view;
   color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -85,6 +88,7 @@ void scene_pass(VkCommandBuffer cmd, VkImageView view, VkImageView depth, VkExte
   }
   vkCmdBeginRendering(cmd, &info);
   scene.draw(cmd, extent, camera);
+  if (ui) ui->draw(cmd, extent, ui_frame);
   vkCmdEndRendering(cmd);
 }
 
@@ -255,6 +259,12 @@ int main(int argc, char** argv) {
                     : light == "night"  ? sandbox::LightPreset::Night
                                         : sandbox::LightPreset::Studio);
   }
+  // Dev GUI (creator scene): clothes, hair, lighting and character toggles. Off for screenshot runs
+  // (review shots stay clean) and with --no-ui.
+  sandbox::DevUi dev_ui;
+  const bool dev_ui_on = kind == sandbox::SceneKind::Creator && (screenshot.empty() || cl.has("--ui")) && !cl.has("--no-ui") &&
+                         dev_ui.init(window, device, bindless, swapchain.format(), VK_FORMAT_D32_SFLOAT, shader_dir.c_str(),
+                                     pipeline_cache.handle());
   pipeline_cache.save();
 
   render::Camera camera;
@@ -290,7 +300,13 @@ int main(int argc, char** argv) {
   while (max_frames <= 0 || frame < max_frames) {
     ZoneScopedN("Frame");
     if (!window.pump_events() || window.input().pressed(platform::Key::Escape)) break;
-    const bool looking = window.input().down(platform::MouseButton::Right);
+    if (dev_ui_on) {
+      dev_ui.begin_frame();
+      sandbox::creator_panel(creator, scene);
+      dev_ui.end_frame(static_cast<uint64_t>(frame));
+    }
+    const bool ui_mouse = dev_ui_on && dev_ui.wants_mouse(), ui_keys = dev_ui_on && dev_ui.wants_keyboard();
+    const bool looking = !ui_mouse && window.input().down(platform::MouseButton::Right);
     window.set_relative_mouse(looking);
     if (looking) render::update_fly_camera(camera, fly_input(window.input()), 1.0f / 60.0f);
     if (frame == resize_at) window.set_size(960, 540);
@@ -305,13 +321,13 @@ int main(int argc, char** argv) {
         std::printf("Frame %lld: replaced %s (hot reload test)\n", static_cast<long long>(frame), target.c_str());
       }
     }
-    if (kind == sandbox::SceneKind::Creator && window.input().pressed(platform::Key::R)) {
+    if (kind == sandbox::SceneKind::Creator && !ui_keys && window.input().pressed(platform::Key::R)) {
       static uint64_t next_seed = 1;
       creator.randomize(next_seed++);  // a new random character
     }
-    if (kind == sandbox::SceneKind::Creator && window.input().pressed(platform::Key::O)) creator.next_outfit();
-    if (kind == sandbox::SceneKind::Creator && window.input().pressed(platform::Key::L)) scene.next_light();
-    if (kind == sandbox::SceneKind::Creator && window.input().pressed(platform::Key::H)) creator.next_hair();
+    if (kind == sandbox::SceneKind::Creator && !ui_keys && window.input().pressed(platform::Key::O)) creator.next_outfit();
+    if (kind == sandbox::SceneKind::Creator && !ui_keys && window.input().pressed(platform::Key::L)) scene.next_light();
+    if (kind == sandbox::SceneKind::Creator && !ui_keys && window.input().pressed(platform::Key::H)) creator.next_hair();
     if (kind == sandbox::SceneKind::Character) {
       using platform::Key;
       const platform::InputState& in = window.input();
@@ -406,7 +422,8 @@ int main(int argc, char** argv) {
       graph.add_pass("shadow", shadow_pass).write(shadow, render::Access::DepthWrite);
     }
     auto draw = [&](render::PassContext& ctx) {
-      scene_pass(ctx.cmd, ctx.view(backbuffer), use_depth ? ctx.view(depth) : VK_NULL_HANDLE, ctx.extent(backbuffer), scene, camera);
+      scene_pass(ctx.cmd, ctx.view(backbuffer), use_depth ? ctx.view(depth) : VK_NULL_HANDLE, ctx.extent(backbuffer), scene, camera,
+                 dev_ui_on ? &dev_ui : nullptr, static_cast<uint64_t>(frame));
     };
     render::FrameGraph::PassBuilder pass = graph.add_pass("scene", draw);
     pass.write(backbuffer, render::Access::ColorWrite);
@@ -467,6 +484,7 @@ int main(int argc, char** argv) {
     FrameMark;
   }
   vkDeviceWaitIdle(device.device());
+  if (dev_ui_on) dev_ui.shutdown();
   if (gpu_timer.valid()) {
     if (gpu_ms_count > 0)
       std::printf("GPU frame time at %ux%u: avg %.3f ms, max %.3f ms over %u frames\n", window.width(), window.height(),

@@ -125,6 +125,14 @@ Started 2026-11-29. Done so far:
 
 Still to do in M9 (after the review): contact shadows, a proper eye shader (transparent cornea with refraction, limbal ring), transmission (ears/nose), skin overlays compositor (freckles, moles, scars, tattoos, makeup, ageing), wrinkle maps (wait for the FACS rig in the photoreal upgrade), TAA, golden-image tests of the review shots. **Honest notes:** at melanin 1 the studio shot reads medium-deep brown, not the deepest skin tones (the model's deep albedo is red 0.18, and the studio exposure suits lighter skin); brown irises look reddish (the MakeHuman texture).
 
+## Creator dev GUI (2026-11-30, user request)
+
+- Dear ImGui (already on the library list) in the sandbox creator scene: random character, next outfit, sex slider (rebuilds on release), skin tone and redness, eyes, hairstyle (+ bald), hair darkness / redness / grey, lighting presets, and a checkbox per garment (modesty pieces shown as always worn; pieces for the other body greyed out with the reason). Colour edits apply live without a rebuild.
+- Rendering: ImGui core + its SDL3 input backend only; drawn through the engine's own bindless pipeline (`apps/sandbox/src/dev_ui.*`, `shaders/ui.*.hlsl`: vertex pulling by buffer device address, ImGui 1.93 texture requests as bindless images). No ImGui Vulkan backend: its package links the Vulkan loader, whose exports took over volk's function-pointer symbols (crash before `main`); the sandbox links only the ImGui library file + SDL3. Works the same on Linux.
+- `engine/platform`: `Window::set_event_hook()` (every SDL event to the dev UI first) and `native()`.
+- On by default in the creator scene; off with `--no-ui` and for `--screenshot` runs (review shots stay clean) unless `--ui` is given. Camera look and hotkeys are ignored while the GUI has the mouse/keyboard.
+- Verified: debug run with the GUI and validation on: 0 errors.
+
 ## Garments by sex (2026-11-30, user request)
 
 - `garments.json` entries take `"sex"`: `"female"` (DNA sex >= 0.5), `"male"` or `"unisex"` (default). `character::garment_fits()`; `worn_garments()` drops requested garments made for the other sex (the creator keeps them requested, so they go on if the body changes, and logs why they're not worn).

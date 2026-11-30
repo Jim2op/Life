@@ -358,6 +358,36 @@ bool CreatorPreview::apply_hair() {
   return true;
 }
 
+const char* CreatorPreview::hair_style(uint32_t i) { return kHairStyles[i % kHairStyleCount]; }
+
+void CreatorPreview::set_hair_style(const char* style) {
+  character::CharacterDNA d = dna_;
+  d.hair.style.set(style);
+  set_dna(d);
+}
+
+bool CreatorPreview::requested(std::string_view id) const {
+  for (const character::DnaId& r : requested_)
+    if (r.view() == id) return true;
+  return false;
+}
+
+void CreatorPreview::toggle_garment(std::string_view id) {
+  core::Array<const char*> ids;
+  static char keep[16][48];
+  uint32_t n = 0;
+  bool removed = false;
+  for (const character::DnaId& r : requested_) {
+    if (r.view() == id) {
+      removed = true;
+      continue;
+    }
+    if (n < 16) std::snprintf(keep[n], sizeof(keep[n]), "%.*s", static_cast<int>(r.view().size()), r.view().data()), ids.push_back(keep[n++]);
+  }
+  if (!removed && n < 16) std::snprintf(keep[n], sizeof(keep[n]), "%.*s", static_cast<int>(id.size()), id.data()), ids.push_back(keep[n++]);
+  set_outfit(ids.data(), static_cast<uint32_t>(ids.size()));
+}
+
 void CreatorPreview::next_hair() {
   uint32_t at = kHairStyleCount;  // bald
   for (uint32_t i = 0; i < kHairStyleCount; ++i)

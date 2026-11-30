@@ -117,6 +117,7 @@ bool Window::pump_events() {
   input_.mouse_dx = input_.mouse_dy = input_.wheel = 0.0f;
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
+    if (hook_) hook_(&event, hook_user_);
     switch (event.type) {
       case SDL_EVENT_KEY_DOWN:
       case SDL_EVENT_KEY_UP: {

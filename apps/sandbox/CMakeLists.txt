@@ -1,11 +1,20 @@
-add_executable(sandbox src/main.cpp src/scenes.cpp src/character_demo.cpp src/creator_preview.cpp)
-target_link_libraries(sandbox PRIVATE kiln::core kiln::math kiln::asset kiln::anim kiln::physics kiln::character kiln::platform kiln::rhi kiln::render)
+add_executable(sandbox src/main.cpp src/scenes.cpp src/character_demo.cpp src/creator_preview.cpp
+  src/dev_ui.cpp src/creator_panel.cpp)
+# Dear ImGui (dev GUI): the library file and headers only. Its package also links the Vulkan
+# loader (for its own Vulkan backend, unused here), whose vk* exports would take over volk's
+# function-pointer symbols of the same names; the engine draws ImGui itself (dev_ui.cpp).
+find_package(imgui CONFIG REQUIRED)
+find_package(SDL3 CONFIG REQUIRED)
+get_target_property(KILN_IMGUI_INCLUDES imgui::imgui INTERFACE_INCLUDE_DIRECTORIES)
+target_include_directories(sandbox PRIVATE ${KILN_IMGUI_INCLUDES})
+target_link_libraries(sandbox PRIVATE $<TARGET_FILE:imgui::imgui> SDL3::SDL3 kiln::core kiln::math kiln::asset kiln::anim kiln::physics kiln::character kiln::platform kiln::rhi kiln::render)
 kiln_runtime_flags(sandbox)
 kiln_add_shaders(sandbox SOURCES
   ${CMAKE_SOURCE_DIR}/shaders/triangle.vs.hlsl ${CMAKE_SOURCE_DIR}/shaders/triangle.ps.hlsl
   ${CMAKE_SOURCE_DIR}/shaders/mesh.vs.hlsl ${CMAKE_SOURCE_DIR}/shaders/mesh.ps.hlsl
   ${CMAKE_SOURCE_DIR}/shaders/skin.cs.hlsl ${CMAKE_SOURCE_DIR}/shaders/lit.ps.hlsl
-  ${CMAKE_SOURCE_DIR}/shaders/hair.ps.hlsl)
+  ${CMAKE_SOURCE_DIR}/shaders/hair.ps.hlsl
+  ${CMAKE_SOURCE_DIR}/shaders/ui.vs.hlsl ${CMAKE_SOURCE_DIR}/shaders/ui.ps.hlsl)
 target_compile_definitions(sandbox PRIVATE KILN_SANDBOX_SHADER_DIR="${KILN_SHADER_DIR}" KILN_SANDBOX_CACHE_DIR="${CMAKE_BINARY_DIR}"
   KILN_SANDBOX_COOKED_DIR="${CMAKE_SOURCE_DIR}/data/cooked/makehuman" KILN_SANDBOX_SPECS_DIR="${CMAKE_SOURCE_DIR}/data/specs" KILN_SANDBOX_HDRI_DIR="${CMAKE_SOURCE_DIR}/data/source/hdri")
 

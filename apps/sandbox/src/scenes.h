@@ -69,6 +69,7 @@ class Scene {
   VkImage shadow_image() const { return shadow_.image; }
   VkImageView shadow_view() const { return shadow_.view; }
   void draw_shadow(VkCommandBuffer cmd) const;
+  LightPreset light() const { return light_; }
   void next_light() { set_light(static_cast<LightPreset>((static_cast<uint32_t>(light_) + 1) % static_cast<uint32_t>(LightPreset::Count))); }
 
  private:
