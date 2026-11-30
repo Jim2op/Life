@@ -20,5 +20,14 @@
   {"type": "texture", "source": "fabrics/Fabric048/Fabric048_1K-JPG_NormalGL.jpg", "output": "textures/fabric_polyester_normal.ktex", "kind": "normal"},
   {"type": "texture", "source": "fabrics/Fabric048/Fabric048_1K-JPG_Roughness.jpg", "output": "textures/fabric_polyester_rough.ktex", "kind": "data"},
   {"type": "texture", "source": "fabrics/Fabric082A/Fabric082A_1K-JPG_NormalGL.jpg", "output": "textures/fabric_knit_normal.ktex", "kind": "normal"},
-  {"type": "texture", "source": "fabrics/Fabric082A/Fabric082A_1K-JPG_Roughness.jpg", "output": "textures/fabric_knit_rough.ktex", "kind": "data"}
+  {"type": "texture", "source": "fabrics/Fabric082A/Fabric082A_1K-JPG_Roughness.jpg", "output": "textures/fabric_knit_rough.ktex", "kind": "data"},
+  {"type": "mesh", "source": "makehuman/system_assets/eyes/high-poly/high-poly.obj", "output": "characters/eyes_high.kmesh", "scale": 0.1},
+  {"type": "texture", "source": "makehuman/system_assets/eyes/materials/brown_eye.png", "output": "textures/eye_brown.ktex", "kind": "color"},
+  {"type": "texture", "source": "makehuman/system_assets/eyes/materials/brownlight_eye.png", "output": "textures/eye_brownlight.ktex", "kind": "color"},
+  {"type": "texture", "source": "makehuman/system_assets/eyes/materials/blue_eye.png", "output": "textures/eye_blue.ktex", "kind": "color"},
+  {"type": "texture", "source": "makehuman/system_assets/eyes/materials/deepblue_eye.png", "output": "textures/eye_deepblue.ktex", "kind": "color"},
+  {"type": "texture", "source": "makehuman/system_assets/eyes/materials/bluegreen_eye.png", "output": "textures/eye_bluegreen.ktex", "kind": "color"},
+  {"type": "texture", "source": "makehuman/system_assets/eyes/materials/green_eye.png", "output": "textures/eye_green.ktex", "kind": "color"},
+  {"type": "texture", "source": "makehuman/system_assets/eyes/materials/grey_eye.png", "output": "textures/eye_grey.ktex", "kind": "color"},
+  {"type": "texture", "source": "makehuman/system_assets/eyes/materials/ice_eye.png", "output": "textures/eye_ice.ktex", "kind": "color"}
 ]}

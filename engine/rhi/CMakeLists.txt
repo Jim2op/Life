@@ -12,6 +12,7 @@ kiln_add_module(rhi CLIENT_ONLY
     src/uploader.cpp
     src/bindless.cpp
     src/pipeline.cpp
+    src/gpu_timer.cpp
     src/third_party_impl.cpp
   PUBLIC_DEPS kiln::core volk::volk volk::volk_headers
   DEPS GPUOpen::VulkanMemoryAllocator

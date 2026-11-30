@@ -62,11 +62,18 @@ class CreatorPreview {
   uint32_t garment_count() const { return worn_count_; }
   GarmentDraw garment_draw(uint32_t i) const;
 
+  // Rigid head parts (eyeballs; teeth and tongue later): each vertex follows one joint.
+  static constexpr uint32_t kMaxParts = 4;
+  static constexpr uint32_t kIrisCount = 8;
+  uint32_t part_count() const { return part_count_; }
+  GarmentDraw part_draw(uint32_t i) const;
+
   VkDeviceAddress vertices() const { return skinned_.out.address; }
   VkBuffer index_buffer() const { return indices_.buffer; }
   uint32_t index_count() const { return visible_index_count_; }
   float floor_offset() const { return floor_offset_; }  // lifts the feet onto y = 0
   float height() const { return height_; }
+  math::Vec3 eye_centre() const;  // model space, between the fitted eye joints
 
  private:
   rhi::Device* device_ = nullptr;
@@ -115,6 +122,29 @@ class CreatorPreview {
   core::Array<math::Vec3> gpos_, gnrm_;
   float floor_offset_ = 0, height_ = 0;
   int32_t neck_ = -1, spine_ = -1, upperarm_l_ = -1, upperarm_r_ = -1, head_ = -1;
+
+  // A rigid part: a cooked mesh whose vertices are each bound to one joint. `anchor[v]` is the
+  // vertex's offset from that joint in the source mesh, so the part follows the fitted skeleton.
+  struct Part {
+    core::Blob blob;
+    asset::MeshView mesh;
+    core::Array<math::Vec3> anchor;
+    core::Array<uint32_t> joint;
+    core::Array<asset::PackedSkin> skin;
+    core::Array<render::GpuVertex> rest;
+    render::SkinnedMesh skinned;
+    rhi::Buffer indices;
+    uint32_t index_count = 0;
+    float roughness = 0.5f;
+    uint32_t material = 0;
+    bool sphere_normals = false;  // normals from the part's centre (eyeballs: the cornea's shape)
+  };
+  bool load_eyes(const char* cooked_dir);
+  bool create_part(Part& p, const uint32_t* indices, uint32_t index_count);
+  void place_parts(const math::Vec3* joints);
+  Part parts_[kMaxParts];
+  uint32_t part_count_ = 0;
+  core::Array<math::Vec3> joint_pos_;
 };
 
 }  // namespace kiln::sandbox

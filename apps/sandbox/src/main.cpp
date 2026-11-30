@@ -5,6 +5,9 @@
 //   --resize-at N      resize the window to 960x540 at frame N (swapchain recreate test)
 //   --no-validation    skip the Vulkan validation layer even in debug
 //   --camera NAME      start from a camera preset (default, face, body, profile, top)
+//   --size WxH         window size (default 1280x720)
+//   --gpu-time         print the GPU frame time (timestamp queries; average and worst after warm-up)
+//   --still            creator scene: no idle motion (review shots)
 //   --scene NAME       clear, triangle, pbr, character (default pbr; see scenes.h)
 //   --demo-script [kick]  character scene: play the fixed shove sequence (or the kick only)
 //   --mesh PATH        cooked .kmesh shown in the pbr scene
@@ -28,6 +31,7 @@
 #include <kiln/core/jobs.h>
 #include <kiln/core/log.h>
 #include <kiln/core/version.h>
+#include <kiln/rhi/gpu_timer.h>
 #include <kiln/platform/window.h>
 #include <kiln/render/camera.h>
 #include <kiln/character/dna.h>
@@ -47,6 +51,7 @@
 #include <tracy/Tracy.hpp>
 
 #include <chrono>
+#include <cstdlib>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -107,6 +112,14 @@ int main(int argc, char** argv) {
   platform::WindowDesc wdesc;
   wdesc.title = "Kiln Sandbox";
   wdesc.hidden = cl.has("--hidden");
+  {  // --size WxH (e.g. 2560x1440 for the budget checks)
+    const std::string_view size = cl.value("--size", "");
+    const size_t x = size.find('x');
+    if (x != std::string_view::npos) {
+      const int w = std::atoi(std::string(size.substr(0, x)).c_str()), h = std::atoi(std::string(size.substr(x + 1)).c_str());
+      if (w > 0 && h > 0) wdesc.width = static_cast<uint32_t>(w), wdesc.height = static_cast<uint32_t>(h);
+    }
+  }
   if (!window.open(wdesc)) return 1;
 
   rhi::SurfaceSource surface_source;
@@ -187,6 +200,7 @@ int main(int argc, char** argv) {
   }
   // Creator scene: DNA -> body + skeleton -> GPU skinning (M8a/M5).
   sandbox::CreatorPreview creator;
+  const bool creator_idle = !cl.has("--still");
   std::vector<asset::AssetHandle> fabric_handles;
   if (kind == sandbox::SceneKind::Creator) {
     if (!creator.init(device, bindless.layout(), shader_dir.c_str(), pipeline_cache.handle(), cooked_dir.c_str(),
@@ -249,6 +263,13 @@ int main(int argc, char** argv) {
     render::camera_preset("default", camera);
   }
   if (preset == "default") scene.frame_camera(camera);
+  if (kind == sandbox::SceneKind::Creator && (preset == "face" || preset == "profile")) {
+    // Frame this character's face (heights differ by up to half a metre): aim between the eyes.
+    const math::Vec3 eyes = creator.eye_centre() + math::Vec3{0.0f, creator.floor_offset(), 0.0f};
+    const math::Vec3 target = eyes - math::Vec3{0.0f, 0.035f, 0.0f};
+    camera.position = target + (preset == "face" ? math::Vec3{0.0f, 0.02f, 0.62f} : math::Vec3{0.62f, 0.02f, 0.06f});
+    camera.look_at(target);
+  }
 
   rhi::Buffer readback;
   bool want_shot = !screenshot.empty();
@@ -258,6 +279,10 @@ int main(int argc, char** argv) {
 
   int64_t frame = 0;
   uint32_t recreations = 0;
+  rhi::GpuTimer gpu_timer;
+  if (cl.has("--gpu-time") && !gpu_timer.init(device)) KILN_LOG_WARN("sandbox", "no GPU timestamp support: --gpu-time ignored");
+  double gpu_ms_sum = 0.0, gpu_ms_max = 0.0;
+  uint32_t gpu_ms_count = 0;
   bool free_camera = false;
   double max_work_ms = 0, max_stream_ms = 0;
   int64_t worst_frame = -1, body_visible_frame = -1, mesh_frame = -1;
@@ -406,12 +431,22 @@ int main(int argc, char** argv) {
           return 1;
     }
     bindless.bind(f->cmd);
+    if (gpu_timer.valid()) {
+      double ms = 0.0;
+      if (frame >= 10 && gpu_timer.read(frames.frame_number(), ms)) {
+        gpu_ms_sum += ms;
+        gpu_ms_max = ms > gpu_ms_max ? ms : gpu_ms_max;
+        ++gpu_ms_count;
+      }
+      gpu_timer.begin(f->cmd, frames.frame_number());
+    }
     if (kind == sandbox::SceneKind::Creator) {
       const uint32_t slot = static_cast<uint32_t>(frames.frame_number() % render::SkinnedMesh::kFrames);
-      creator.update(static_cast<float>(frame) / 60.0f, slot);
+      creator.update(creator_idle ? static_cast<float>(frame) / 60.0f : 0.0f, slot);
       creator.record(f->cmd, slot);  // skinning compute, before the frame graph's rendering
     }
     graph.execute(f->cmd);
+    gpu_timer.end(f->cmd, frames.frame_number());
     if (!frames.submit(*f, swapchain.render_finished(image))) {
           return 1;
     }
@@ -430,6 +465,12 @@ int main(int argc, char** argv) {
     FrameMark;
   }
   vkDeviceWaitIdle(device.device());
+  if (gpu_timer.valid()) {
+    if (gpu_ms_count > 0)
+      std::printf("GPU frame time at %ux%u: avg %.3f ms, max %.3f ms over %u frames\n", window.width(), window.height(),
+                  gpu_ms_sum / gpu_ms_count, gpu_ms_max, gpu_ms_count);
+    gpu_timer.shutdown();
+  }
 
   int exit_code = 0;
   std::printf("Frame CPU work (streaming + record + submit): max %.3f ms at frame %lld\n", max_work_ms,

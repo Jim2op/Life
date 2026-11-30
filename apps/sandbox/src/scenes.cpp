@@ -281,7 +281,7 @@ bool Scene::build_meshes(const SceneInit& init) {
   } else if (kind_ == SceneKind::Body || kind_ == SceneKind::Creator) {
     // The body: one instance in the per-frame buffer (its texture index can change on hot reload),
     // plus one per worn garment in the creator scene.
-    dynamic_count_ = kind_ == SceneKind::Creator ? 1 + CreatorPreview::kMaxGarments : 1;
+    dynamic_count_ = kind_ == SceneKind::Creator ? 1 + CreatorPreview::kMaxGarments + CreatorPreview::kMaxParts : 1;
     if (!rhi::create_buffer(*device_, size_t{kSlots} * sizeof(GpuInstance),
                             VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
                             rhi::MemoryUsage::Upload, dynamic_))
@@ -424,7 +424,7 @@ void Scene::set_light(LightPreset preset) {
   f.shadow_texel = 1.0f / static_cast<float>(kShadowSize);
   std::memcpy(frame_data_.mapped, &f, sizeof(f));
   rhi::flush_buffer(*device_, frame_data_);
-  exposure_ = preset == LightPreset::Studio ? 1.2f : preset == LightPreset::Daylight ? 0.35f : 1.5f;
+  exposure_ = preset == LightPreset::Studio ? 1.2f : preset == LightPreset::Daylight ? 0.35f : 1.1f;
 }
 
 void Scene::update(uint32_t slot) {
@@ -443,6 +443,14 @@ void Scene::update(uint32_t slot) {
         const uint32_t rtex = d.rough_map[0] ? gpu_->texture(asset::AssetId::from_path(d.rough_map)) : rhi::kInvalidBindless;
         out[1 + g] = make_instance({0, lift, 0}, Quat::identity(), {1, 1, 1}, {d.color[0], d.color[1], d.color[2]},
                                    d.roughness, 0.0f, ftex, ftex != rhi::kInvalidBindless ? d.uv_scale : 1.0f, ntex, rtex, 2);
+      }
+    if (kind_ == SceneKind::Creator)
+      for (uint32_t i = 0; i < creator_->part_count(); ++i) {
+        const CreatorPreview::GarmentDraw d = creator_->part_draw(i);
+        const uint32_t ptex = d.texture[0] ? gpu_->texture(asset::AssetId::from_path(d.texture)) : rhi::kInvalidBindless;
+        out[1 + CreatorPreview::kMaxGarments + i] =
+            make_instance({0, lift, 0}, Quat::identity(), {1, 1, 1}, {d.color[0], d.color[1], d.color[2]}, d.roughness, 0.0f,
+                          ptex, 1.0f, rhi::kInvalidBindless, rhi::kInvalidBindless, 0);
       }
     // Untextured until the skin streams in: a neutral clay colour.
     Vec3 color = tex != rhi::kInvalidBindless ? Vec3{1, 1, 1} : Vec3{0.7f, 0.66f, 0.62f};
@@ -551,6 +559,14 @@ void Scene::draw(VkCommandBuffer cmd, VkExtent2D extent, const render::Camera& c
       if (d.index_count == 0) continue;
       push.vertices = d.vertices;
       push.instances = dynamic_base + VkDeviceAddress{1 + g} * sizeof(GpuInstance);
+      vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
+      vkCmdBindIndexBuffer(cmd, d.indices, 0, VK_INDEX_TYPE_UINT32);
+      vkCmdDrawIndexed(cmd, d.index_count, 1, 0, 0, 0);
+    }
+    for (uint32_t i = 0; i < creator_->part_count(); ++i) {
+      const CreatorPreview::GarmentDraw d = creator_->part_draw(i);
+      push.vertices = d.vertices;
+      push.instances = dynamic_base + VkDeviceAddress{1 + CreatorPreview::kMaxGarments + i} * sizeof(GpuInstance);
       vkCmdPushConstants(cmd, bindless_->layout(), VK_SHADER_STAGE_ALL, 0, sizeof(push), &push);
       vkCmdBindIndexBuffer(cmd, d.indices, 0, VK_INDEX_TYPE_UINT32);
       vkCmdDrawIndexed(cmd, d.index_count, 1, 0, 0, 0);

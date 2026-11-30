@@ -157,16 +157,16 @@ float4 main(VsOut i) : SV_Target0 {
   if (inst.material == 1u) {
     // Skin. Diffuse: per-channel wrap (red light reaches further around the terminator, as light
     // scattered under the skin does); ambient from SH on a slightly flattened normal.
-    const float3 wrap = float3(0.45, 0.22, 0.14);
+    const float3 wrap = float3(0.3, 0.14, 0.09);
     const float3 diff = saturate((n_l_raw + wrap) / (1.0 + wrap));
     const float3 spec_f0 = 0.028;
     const float3 fr = f_schlick(spec_f0, v_h);
-    const float a1 = max(rough * 0.75, 0.08), a2 = max(rough * 1.6, 0.12);
+    const float a1 = max(rough * 0.95, 0.2), a2 = max(rough * 1.5, 0.3);
     const float spec = 0.85 * d_ggx(n_h, a1 * a1) * v_smith(n_v, n_l, a1 * a1) + 0.15 * d_ggx(n_h, a2 * a2) * v_smith(n_v, n_l, a2 * a2);
     color = (albedo * diff * (1.0 - fr.x) / kPi + spec * fr * n_l) * key;
     const float3 amb_n = normalize(lerp(n, ng, 0.5));
     color += albedo * sh_irradiance(f, amb_n) * f.env_intensity;
-    color += env_specular(f, r, a1) * env_brdf(spec_f0, a1, n_v) * f.env_intensity * 0.8;
+    color += env_specular(f, r, a1) * env_brdf(spec_f0, a1, n_v) * f.env_intensity * 0.5;
   } else {
     const float a = rough * rough;
     const float metal = inst.metallic;

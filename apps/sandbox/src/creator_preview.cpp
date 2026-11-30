@@ -39,6 +39,11 @@ struct Rng {
   float unit() { return static_cast<float>(next() >> 40) / static_cast<float>(1u << 24); }
 };
 
+// Iris colours (MakeHuman eye materials, CC0), indexed by DNA eyes.iris.
+const char* const kIris[CreatorPreview::kIrisCount] = {
+    "textures/eye_brown.ktex", "textures/eye_brownlight.ktex", "textures/eye_blue.ktex", "textures/eye_deepblue.ktex",
+    "textures/eye_bluegreen.ktex", "textures/eye_green.ktex", "textures/eye_grey.ktex", "textures/eye_ice.ktex"};
+
 }  // namespace
 
 bool CreatorPreview::init(rhi::Device& device, VkPipelineLayout layout, const char* shader_dir, VkPipelineCache cache,
@@ -151,6 +156,8 @@ bool CreatorPreview::init(rhi::Device& device, VkPipelineLayout layout, const ch
   model_pose_.resize(nj);
   matrices_.resize(nj);
   dual_quats_.resize(size_t{nj} * 8);
+  joint_pos_.resize(nj);
+  if (!load_eyes(cooked_dir)) return false;
   character::CharacterDNA neutral;
   neutral.sex = 0.0f;
   return set_dna(neutral);
@@ -160,7 +167,7 @@ bool CreatorPreview::set_dna(const character::CharacterDNA& dna) {
   ZoneScopedN("CreatorPreview::set_dna");
   dna_ = dna;
   body_.build(dna_, nullptr, nullptr, positions_.data(), weights_.data());
-  fitter_.build_skeleton(weights_.data(), skeleton_);
+  fitter_.build_skeleton(weights_.data(), skeleton_, joint_pos_.data());
   // Smooth normals over welded positions (area-weighted face normals).
   const uint32_t nv = mesh_.vertex_count();
   character::smooth_normals(positions_.data(), nv, body_.triangles(), body_.triangle_count(), body_.weld(), normals_.data());
@@ -178,6 +185,7 @@ bool CreatorPreview::set_dna(const character::CharacterDNA& dna) {
   // key press, so wait for the device rather than double-buffering the rest buffer.
   vkDeviceWaitIdle(device_->device());
   skinner_.set_rest(skinned_, rest_.data());
+  place_parts(joint_pos_.data());
   // Modesty clothes depend on the body: re-apply the outfit when that changes.
   if (garment_defs_.size() > 0 && (female_ != (dna_.sex >= 0.5f) || !outfit_applied_)) {
     outfit_applied_ = true;
@@ -185,6 +193,111 @@ bool CreatorPreview::set_dna(const character::CharacterDNA& dna) {
   }
   refit_garments();
   return true;
+}
+
+bool CreatorPreview::load_eyes(const char* cooked_dir) {
+  const int32_t jl = rig_.find_joint(core::StringId("eye_l").value());
+  const int32_t jr = rig_.find_joint(core::StringId("eye_r").value());
+  Part& p = parts_[part_count_];
+  if (jl < 0 || jr < 0 || !read(cooked_dir, "characters/eyes_high.kmesh", p.blob) || !p.mesh.open(p.blob.data(), p.blob.size())) {
+    KILN_LOG_WARN("creator", "no eyes (re-cook data/cook_makehuman.json?)");
+    return true;
+  }
+  // The eye mesh is in its own frame: anchor each eyeball on its centre, so its joint places it.
+  // The rig's base joint positions say which side is which.
+  core::Array<float> zero;
+  zero.resize(morph_ids_.size());
+  for (float& w : zero) w = 0.0f;
+  fitter_.fit(zero.data(), joint_pos_.data(), nullptr);
+  const bool l_pos_x = joint_pos_[static_cast<uint32_t>(jl)].x > joint_pos_[static_cast<uint32_t>(jr)].x;
+  const uint32_t nv = p.mesh.vertex_count();
+  Vec3 sum[2] = {{0, 0, 0}, {0, 0, 0}};
+  uint32_t count[2] = {0, 0};
+  for (uint32_t v = 0; v < nv; ++v) {
+    const Vec3 x = p.mesh.position(v);
+    const uint32_t s = (x.x > 0.0f) == l_pos_x ? 0 : 1;  // 0 = left eye
+    sum[s] += x;
+    ++count[s];
+  }
+  if (count[0] == 0 || count[1] == 0) {
+    KILN_LOG_WARN("creator", "eye mesh isn't two eyeballs: skipped");
+    return true;
+  }
+  const Vec3 centre[2] = {sum[0] * (1.0f / static_cast<float>(count[0])), sum[1] * (1.0f / static_cast<float>(count[1]))};
+  p.anchor.resize(nv);
+  p.joint.resize(nv);
+  p.skin.resize(nv);
+  p.rest.resize(nv);
+  for (uint32_t v = 0; v < nv; ++v) {
+    const Vec3 x = p.mesh.position(v);
+    const uint32_t s = (x.x > 0.0f) == l_pos_x ? 0 : 1;
+    p.anchor[v] = x - centre[s];
+    p.joint[v] = static_cast<uint32_t>(s == 0 ? jl : jr);
+    p.skin[v] = {{static_cast<uint8_t>(p.joint[v]), 0, 0, 0}, {255, 0, 0, 0}};
+    const Vec2 uv = p.mesh.uv(v);
+    p.rest[v] = {{0, 0, 0}, {0, 1, 0}, {uv.x, uv.y}};
+  }
+  // MakeHuman's iris is a dish behind the cornea. Shading it with the eyeball's sphere normals
+  // stands in for the cornea: one small round wet catchlight instead of a smeared one in the dish.
+  p.roughness = 0.08f;
+  p.sphere_normals = true;
+  p.material = 0;
+  // MakeHuman's eye has a transparent cornea shell in front of the iris (UVs on the small disc in
+  // the texture's corner). Without a transparent pass it would hide the iris: leave it out.
+  core::Array<uint32_t> idx;
+  auto cornea = [&](uint32_t v) {
+    const Vec2 uv = p.mesh.uv(v);
+    return uv.x > 0.85f && (uv.y < 0.15f || uv.y > 0.85f);
+  };
+  for (uint32_t t = 0; t + 2 < p.mesh.index_count(); t += 3) {
+    const uint32_t a = p.mesh.index(t), b = p.mesh.index(t + 1), c = p.mesh.index(t + 2);
+    if (cornea(a) && cornea(b) && cornea(c)) continue;
+    idx.push_back(a);
+    idx.push_back(b);
+    idx.push_back(c);
+  }
+  if (!create_part(p, idx.data(), static_cast<uint32_t>(idx.size()))) return false;
+  ++part_count_;
+  return true;
+}
+
+bool CreatorPreview::create_part(Part& p, const uint32_t* indices, uint32_t index_count) {
+  render::SkinMeshDesc sd;
+  sd.rest = p.rest.data();
+  sd.skin = p.skin.data();
+  sd.vertex_count = p.mesh.vertex_count();
+  sd.joint_count = rig_.joint_count();
+  p.index_count = index_count;
+  if (!skinner_.create(sd, p.skinned) ||
+      !rhi::create_buffer(*device_, size_t{p.index_count} * 4, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, rhi::MemoryUsage::Upload, p.indices)) {
+    KILN_LOG_ERROR("creator", "part GPU buffers failed");
+    return false;
+  }
+  auto* idx = static_cast<uint32_t*>(p.indices.mapped);
+  std::memcpy(idx, indices, size_t{index_count} * 4);
+  rhi::flush_buffer(*device_, p.indices);
+  return true;
+}
+
+void CreatorPreview::place_parts(const Vec3* joints) {
+  for (uint32_t i = 0; i < part_count_; ++i) {
+    Part& p = parts_[i];
+    const uint32_t nv = p.mesh.vertex_count();
+    for (uint32_t v = 0; v < nv; ++v) {
+      const Vec3 x = joints[p.joint[v]] + p.anchor[v];
+      const Vec3 n = p.sphere_normals ? math::normalize(p.anchor[v]) : p.mesh.normal(v);
+      p.rest[v].position[0] = x.x, p.rest[v].position[1] = x.y, p.rest[v].position[2] = x.z;
+      p.rest[v].normal[0] = n.x, p.rest[v].normal[1] = n.y, p.rest[v].normal[2] = n.z;
+    }
+    skinner_.set_rest(p.skinned, p.rest.data());
+  }
+}
+
+CreatorPreview::GarmentDraw CreatorPreview::part_draw(uint32_t i) const {
+  const Part& p = parts_[i];
+  GarmentDraw d{p.skinned.out.address, p.indices.buffer, p.index_count, {1, 1, 1}, p.roughness,
+                kIris[dna_.eyes.iris % kIrisCount], 1.0f, "", ""};
+  return d;
 }
 
 void CreatorPreview::refit_garments() {
@@ -315,10 +428,19 @@ CreatorPreview::GarmentDraw CreatorPreview::garment_draw(uint32_t i) const {
   return d;
 }
 
-uint32_t CreatorPreview::texture_count() const { return static_cast<uint32_t>(garment_defs_.size()) * 3; }
+uint32_t CreatorPreview::texture_count() const { return static_cast<uint32_t>(garment_defs_.size()) * 3 + kIrisCount; }
 const char* CreatorPreview::texture_path(uint32_t i) const {
+  const uint32_t ng = static_cast<uint32_t>(garment_defs_.size()) * 3;
+  if (i >= ng) return kIris[i - ng];
   const character::GarmentDef& d = garment_defs_[i / 3];
   return i % 3 == 0 ? d.texture.s : i % 3 == 1 ? d.normal_map.s : d.rough_map.s;
+}
+
+math::Vec3 CreatorPreview::eye_centre() const {
+  const int32_t jl = rig_.find_joint(core::StringId("eye_l").value());
+  const int32_t jr = rig_.find_joint(core::StringId("eye_r").value());
+  if (jl < 0 || jr < 0) return {0.0f, height_ - floor_offset_ - 0.12f, 0.08f};
+  return (joint_pos_[static_cast<uint32_t>(jl)] + joint_pos_[static_cast<uint32_t>(jr)]) * 0.5f;
 }
 
 math::Vec3 CreatorPreview::skin_tone() const { return character::skin_albedo(dna_.skin.melanin, dna_.skin.hemoglobin); }
@@ -360,12 +482,16 @@ void CreatorPreview::update(float t, uint32_t frame) {
   skinner_.set_pose_dual_quat(skinned_, frame % render::SkinnedMesh::kFrames, dual_quats_.data());
   for (uint32_t g = 0; g < worn_count_; ++g)
     skinner_.set_pose_dual_quat(worn_[g].skinned, frame % render::SkinnedMesh::kFrames, dual_quats_.data());
+  for (uint32_t i = 0; i < part_count_; ++i)
+    skinner_.set_pose_dual_quat(parts_[i].skinned, frame % render::SkinnedMesh::kFrames, dual_quats_.data());
 }
 
 void CreatorPreview::record(VkCommandBuffer cmd, uint32_t frame) const {
   skinner_.record(cmd, skinned_, frame % render::SkinnedMesh::kFrames, render::SkinMode::DualQuaternion, false);
   for (uint32_t g = 0; g < worn_count_; ++g)
     skinner_.record(cmd, worn_[g].skinned, frame % render::SkinnedMesh::kFrames, render::SkinMode::DualQuaternion, false);
+  for (uint32_t i = 0; i < part_count_; ++i)
+    skinner_.record(cmd, parts_[i].skinned, frame % render::SkinnedMesh::kFrames, render::SkinMode::DualQuaternion, false);
 }
 
 void CreatorPreview::shutdown() {
@@ -377,6 +503,11 @@ void CreatorPreview::shutdown() {
     rhi::destroy_buffer(*device_, worn_[g].indices);
   }
   worn_count_ = 0;
+  for (uint32_t i = 0; i < part_count_; ++i) {
+    skinner_.destroy(parts_[i].skinned);
+    rhi::destroy_buffer(*device_, parts_[i].indices);
+  }
+  part_count_ = 0;
   skinner_.shutdown();
   rhi::destroy_buffer(*device_, indices_);
   device_ = nullptr;
