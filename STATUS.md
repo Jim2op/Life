@@ -17,7 +17,7 @@ Progress log for the Kiln engine + "Getaway". The current sub-plan is **`docs/pl
 | M8a: character model (creator) | **In progress**: DNA, catalogues, shape solver, body builder, rig landmarks + skeleton fitter and skin weights done; the photoreal upgrade next (pose-space correctives deferred, see M8 section) |
 | M8b: character physics (engine pass, later) | **Deferred** (user decision 2026-11-29, creator first): physics proxy builder is written; its 1000-DNA drop check fails 411/1000 and needs rolling resistance in kiln::physics |
 | Photoreal upgrade (from M8) | Moved to the end, after M11 (user decision 2026-11-29) |
-| M9: Skin + eyes rendering | **In progress** (started 2026-11-29 after M11's main garment work): lit renderer, image-based lighting from 3 CC0 HDRIs, AgX, skin tone model, skin/cloth materials, fabric normal + roughness maps done; shadows, eyeballs, GPU timing (0.3–0.6 ms at 1440p) and review shots done (**waiting for your review**); teeth/tongue deferred to the FACS rig; eye shader, overlays, wrinkle maps still to do |
+| M9: Skin + eyes rendering | **In progress** (started 2026-11-29 after M11's main garment work): lit renderer, image-based lighting from 3 CC0 HDRIs, AgX, skin tone model, skin/cloth materials, fabric normal + roughness maps done; shadows, eyeballs, GPU timing (0.3–0.6 ms at 1440p) and review shots done and **approved 2026-11-30**; teeth/tongue deferred to the FACS rig; eye shader, overlays, wrinkle maps still to do |
 | M11: Clothing (model part) | **In progress** (moved before M9, user decision 2026-11-29): procedural body-derived garments (13 pieces incl. modesty base clothes and a full-body swimsuit), CC0 fabric textures, layering, hide-under masks, outfits in the creator preview; clean (clipped) hems, shoes with soles, glasses, head coverings, piercings and prosthetics still to do |
 | M9–M11 (model parts) | Next, creator-first order (sub-plan 01 "Creator-first order"); M10 hair sim and M11 Verlet/ragdoll items deferred to the engine physics pass |
 | M11b–M13 | Not started |
@@ -120,7 +120,7 @@ Started 2026-11-29. Done so far:
 - **Verified 2026-11-30:** debug run of the creator with eyes and the GPU timer, validation + sync validation on: 0 errors. Release suite 20/20.
 - **Teeth and tongue: deferred** to the FACS rig work. The preview's mouth never opens, so they can't be seen or checked yet.
 
-**Review gate (M9):** the screenshots are with the user. Waiting for approval.
+**Review gate (M9): approved by the user on 2026-11-30** (face close-ups under studio/daylight/night, tone sweep, profile).
 
 Still to do in M9 (after the review): contact shadows, a proper eye shader (transparent cornea with refraction, limbal ring), transmission (ears/nose), skin overlays compositor (freckles, moles, scars, tattoos, makeup, ageing), wrinkle maps (wait for the FACS rig in the photoreal upgrade), TAA, golden-image tests of the review shots. **Honest notes:** at melanin 1 the studio shot reads medium-deep brown, not the deepest skin tones (the model's deep albedo is red 0.18, and the studio exposure suits lighter skin); brown irises look reddish (the MakeHuman texture).
 
